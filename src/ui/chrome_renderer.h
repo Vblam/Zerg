@@ -1,0 +1,114 @@
+#pragma once
+
+#include <windows.h>
+#include <d2d1.h>
+#include <dwrite.h>
+#include <wrl/client.h>
+
+#include <string>
+#include <vector>
+
+namespace zerg {
+
+enum class ChromeHitZone {
+  None,
+  Caption,
+  Tab,
+  TabClose,
+  NewTab,
+  BtnMinimize,
+  BtnMaximize,
+  BtnClose,
+  BtnBack,
+  BtnForward,
+  BtnReload,
+  BtnFullscreen,
+  AddressBar,
+};
+
+struct ChromeHitResult {
+  ChromeHitZone zone = ChromeHitZone::None;
+  int tab_index = -1;
+};
+
+struct TabVisual {
+  int id = 0;
+  std::wstring title;
+  bool is_loading = false;
+  bool is_active = false;
+};
+
+struct ChromeState {
+  std::vector<TabVisual> tabs;
+  bool is_maximized = false;
+  bool is_fullscreen = false;
+  bool can_go_back = false;
+  bool can_go_forward = false;
+  bool active_is_loading = false;
+  bool address_focused = false;
+  ChromeHitResult hover;
+};
+
+class ChromeRenderer {
+ public:
+  ChromeRenderer() = default;
+  ~ChromeRenderer();
+
+  bool Initialize(HWND hwnd);
+  void Resize(UINT pixel_width, UINT pixel_height, float dpi);
+  void DiscardDeviceResources();
+
+  void Render(const ChromeState& state);
+  ChromeHitResult HitTest(float dip_x, float dip_y, const ChromeState& state) const;
+  D2D1_RECT_F GetAddressEditDipRect() const;
+  float GetChromeHeightDip(bool fullscreen) const;
+
+ private:
+  bool EnsureDeviceResources();
+  void ComputeLayout(const ChromeState& state) const;
+
+  void DrawTabStrip(const ChromeState& state);
+  void DrawToolbar(const ChromeState& state);
+  void DrawWindowButtons(const ChromeState& state);
+  void DrawGlyph(const wchar_t* glyph,
+                 const D2D1_RECT_F& rect,
+                 ID2D1SolidColorBrush* brush);
+
+  HWND hwnd_ = nullptr;
+  float dpi_ = 96.0f;
+  float width_dip_ = 0.0f;
+  float height_dip_ = 0.0f;
+
+  Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory_;
+  Microsoft::WRL::ComPtr<IDWriteFactory> dwrite_factory_;
+  Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format_tab_;
+  Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format_icon_;
+
+  Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> rt_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_titlebar_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_toolbar_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_tab_inactive_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_tab_hover_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_address_pill_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_btn_hover_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_close_hover_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_border_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_accent_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_text_primary_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_text_secondary_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_text_muted_;
+
+  mutable std::vector<D2D1_RECT_F> tab_rects_;
+  mutable std::vector<D2D1_RECT_F> tab_close_rects_;
+  mutable D2D1_RECT_F new_tab_rect_{};
+  mutable D2D1_RECT_F btn_min_rect_{};
+  mutable D2D1_RECT_F btn_max_rect_{};
+  mutable D2D1_RECT_F btn_close_rect_{};
+  mutable D2D1_RECT_F btn_back_rect_{};
+  mutable D2D1_RECT_F btn_fwd_rect_{};
+  mutable D2D1_RECT_F btn_reload_rect_{};
+  mutable D2D1_RECT_F btn_fullscreen_rect_{};
+  mutable D2D1_RECT_F address_pill_rect_{};
+};
+
+}  // namespace zerg

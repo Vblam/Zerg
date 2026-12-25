@@ -1,0 +1,18 @@
+# Build directories
+build/
+out/
+cef/
+cef_wrapper_prebuilt/
+dist/
+*.zip
+*.tar.bz2
+
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+*.pdb
+*.ilk
+Thumbs.db
+Desktop.ini
