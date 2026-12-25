@@ -550,7 +550,7 @@ class ZergSchemeHandlerFactory final : public CefSchemeHandlerFactory {
           HistoryStore::Instance().ToJson(GetQueryParam(query, "q")), "application/json");
     }
     if (rest == "api/history/delete") {
-      HistoryStore::Instance().DeleteById(
+      HistoryStore::Instance().Delete(
           static_cast<uint64_t>(strtoull(GetQueryParam(query, "id").c_str(), nullptr, 10)));
       return new MemoryResourceHandler("{\"ok\":true}", "application/json");
     }
@@ -595,7 +595,7 @@ class ZergSchemeHandlerFactory final : public CefSchemeHandlerFactory {
       return new MemoryResourceHandler("{\"ok\":true}", "application/json");
     }
     if (rest == "api/update/install") {
-      AutoUpdater::Instance().DownloadAndInstallAsync();
+      AutoUpdater::Instance().StartDownloadAndApplyAsync();
       return new MemoryResourceHandler("{\"ok\":true}", "application/json");
     }
 
