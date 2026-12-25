@@ -13,6 +13,34 @@ bool Contains(const D2D1_RECT_F& r, float x, float y) {
   return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
 }
 
+D2D1_COLOR_F HashSiteColor(const std::wstring& s) {
+  // Recognizable colors for popular sites, deterministic vibrant fallback for others
+  std::wstring lower = s;
+  for (auto& ch : lower) ch = static_cast<wchar_t>(towlower(ch));
+  if (lower.find(L"twitch") != std::wstring::npos) return theme::Hex(0x9146FF);
+  if (lower.find(L"youtube") != std::wstring::npos) return theme::Hex(0xFF3333);
+  if (lower.find(L"kick") != std::wstring::npos) return theme::Hex(0x53FC18);
+  if (lower.find(L"github") != std::wstring::npos) return theme::Hex(0xCBD5E1);
+  if (lower.find(L"reddit") != std::wstring::npos) return theme::Hex(0xFF5700);
+  if (lower.find(L"discord") != std::wstring::npos) return theme::Hex(0x5865F2);
+  if (lower.find(L"x.com") != std::wstring::npos || lower.find(L"twitter") != std::wstring::npos)
+    return theme::Hex(0x38BDF8);
+  static const uint32_t kPalette[] = {
+      0xA855F7, 0x38BDF8, 0x10B981, 0xF59E0B, 0xF43F5E, 0x818CF8, 0x2DD4BF
+  };
+  size_t h = 2166136261u;
+  for (wchar_t c : lower) {
+    h ^= static_cast<size_t>(c);
+    h *= 16777619u;
+  }
+  return theme::Hex(kPalette[h % 7]);
+}
+
+D2D1_COLOR_F WithAlpha(D2D1_COLOR_F c, float a) {
+  c.a = a;
+  return c;
+}
+
 }  // namespace
 
 ChromeRenderer::~ChromeRenderer() { DiscardDeviceResources(); }
@@ -48,7 +76,7 @@ bool ChromeRenderer::Initialize(HWND hwnd) {
     }
   };
 
-  make_fmt(12.0f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
+  make_fmt(12.2f, DWRITE_FONT_WEIGHT_MEDIUM, DWRITE_TEXT_ALIGNMENT_LEADING,
            text_format_tab_);
   make_fmt(11.5f, DWRITE_FONT_WEIGHT_MEDIUM, DWRITE_TEXT_ALIGNMENT_LEADING,
            text_format_bm_);
@@ -82,6 +110,7 @@ bool ChromeRenderer::EnsureDeviceResources(const std::string& theme_name) {
                                                   rt_.GetAddressOf()))) {
     return false;
   }
+  rt_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 
   auto pal = theme::GetPalette(theme_name);
   active_theme_ = theme_name;
@@ -99,7 +128,7 @@ bool ChromeRenderer::EnsureDeviceResources(const std::string& theme_name) {
   mk(pal.border, brush_border_);
   mk(pal.accent, brush_accent_);
   mk(pal.accent2, brush_accent2_);
-  mk(D2D1_COLOR_F{0.08f, 0.24f, 0.14f, 1.0f}, brush_shield_bg_);
+  mk(WithAlpha(pal.accent2, 0.14f), brush_shield_bg_);
   mk(pal.text_primary, brush_text_primary_);
   mk(pal.text_secondary, brush_text_secondary_);
   mk(pal.text_muted, brush_text_muted_);
@@ -120,6 +149,7 @@ void ChromeRenderer::ApplyThemeColors(const std::string& theme_name) {
   if (brush_border_) brush_border_->SetColor(pal.border);
   if (brush_accent_) brush_accent_->SetColor(pal.accent);
   if (brush_accent2_) brush_accent2_->SetColor(pal.accent2);
+  if (brush_shield_bg_) brush_shield_bg_->SetColor(WithAlpha(pal.accent2, 0.14f));
   if (brush_text_primary_) brush_text_primary_->SetColor(pal.text_primary);
   if (brush_text_secondary_) brush_text_secondary_->SetColor(pal.text_secondary);
   if (brush_text_muted_) brush_text_muted_->SetColor(pal.text_muted);
@@ -177,7 +207,7 @@ void ChromeRenderer::ComputeLayout(const ChromeState& state) const {
   btn_min_rect_ = {btn_max_rect_.left - theme::kWindowBtnWidthDip, 0.0f,
                    btn_max_rect_.left, tab_h};
 
-  const float tabs_left = 8.0f;
+  const float tabs_left = 40.0f;  // space for Zerg brand crest on left
   const float new_tab_w = 28.0f;
   const float tabs_max_right = btn_min_rect_.left - 44.0f - new_tab_w;
   const size_t n = state.tabs.size();
@@ -197,23 +227,23 @@ void ChromeRenderer::ComputeLayout(const ChromeState& state) const {
 
   float x = tabs_left;
   for (size_t i = 0; i < n; ++i) {
-    D2D1_RECT_F tr{x, 5.0f, x + tab_w, tab_h};
+    D2D1_RECT_F tr{x, 6.0f, x + tab_w, tab_h};
     tab_rects_.push_back(tr);
-    tab_close_rects_.push_back({tr.right - 22.0f, tr.top + 6.0f,
-                                tr.right - 6.0f, tr.bottom - 6.0f});
+    tab_close_rects_.push_back({tr.right - 24.0f, tr.top + 7.0f,
+                                tr.right - 6.0f, tr.bottom - 7.0f});
     x += tab_w + theme::kTabGapDip;
   }
-  new_tab_rect_ = {x + 4.0f, 6.0f, x + 4.0f + new_tab_w, tab_h - 4.0f};
+  new_tab_rect_ = {x + 4.0f, 8.0f, x + 4.0f + new_tab_w, tab_h - 6.0f};
 
   // Left nav buttons
-  btn_back_rect_ = {8.0f, tb_cy, 8.0f + btn_sz, tb_cy + btn_sz};
+  btn_back_rect_ = {10.0f, tb_cy, 10.0f + btn_sz, tb_cy + btn_sz};
   btn_fwd_rect_ = {btn_back_rect_.right + 2.0f, tb_cy,
                    btn_back_rect_.right + 2.0f + btn_sz, tb_cy + btn_sz};
   btn_reload_rect_ = {btn_fwd_rect_.right + 2.0f, tb_cy,
                       btn_fwd_rect_.right + 2.0f + btn_sz, tb_cy + btn_sz};
 
   // Right toolbar buttons (right-to-left)
-  float rx = w - 8.0f;
+  float rx = w - 10.0f;
   auto place_right = [&](D2D1_RECT_F& r, float bw = theme::kToolbarBtnSizeDip) {
     r = {rx - bw, tb_cy, rx, tb_cy + btn_sz};
     rx = r.left - 3.0f;
@@ -223,18 +253,20 @@ void ChromeRenderer::ComputeLayout(const ChromeState& state) const {
   place_right(btn_updates_rect_);
   place_right(btn_history_rect_);
   place_right(btn_downloads_rect_);
-  place_right(btn_shields_rect_, 56.0f);
-  place_right(btn_ram_rect_, 62.0f);
+  rx -= 3.0f;  // subtle group gap
+  place_right(btn_shields_rect_, 58.0f);
+  place_right(btn_ram_rect_, 72.0f);
+  rx -= 3.0f;
   place_right(btn_multi_rect_);
   place_right(btn_dark_rect_);
   place_right(btn_pip_rect_);
   place_right(btn_bookmark_rect_);
   place_right(btn_copy_url_rect_);
 
-  const float pill_left = btn_reload_rect_.right + 8.0f;
-  const float pill_right = std::max(pill_left + 80.0f, rx - 4.0f);
-  address_pill_rect_ = {pill_left, tb_top + 6.0f, pill_right,
-                        tb_top + tb_h - 6.0f};
+  const float pill_left = btn_reload_rect_.right + 10.0f;
+  const float pill_right = std::max(pill_left + 100.0f, rx - 6.0f);
+  address_pill_rect_ = {pill_left, tb_top + 7.0f, pill_right,
+                        tb_top + tb_h - 7.0f};
 
   // Bookmarks bar
   bm_rects_.clear();
@@ -243,19 +275,19 @@ void ChromeRenderer::ComputeLayout(const ChromeState& state) const {
     float bx = 10.0f;
     for (const auto& bm : state.bookmarks) {
       const float est_w =
-          std::clamp(static_cast<float>(bm.title.size()) * 7.0f + 18.0f,
-                     48.0f, 148.0f);
+          std::clamp(static_cast<float>(bm.title.size()) * 7.0f + 30.0f,
+                     58.0f, 164.0f);
       if (bx + est_w > w - 10.0f) break;
-      bm_rects_.push_back({bx, bm_top + 3.0f, bx + est_w,
-                           bm_top + theme::kBookmarksBarHeightDip - 3.0f});
-      bx += est_w + 4.0f;
+      bm_rects_.push_back({bx, bm_top + 4.0f, bx + est_w,
+                           bm_top + theme::kBookmarksBarHeightDip - 4.0f});
+      bx += est_w + 5.0f;
     }
   }
 }
 
 D2D1_RECT_F ChromeRenderer::GetAddressEditDipRect() const {
-  return {address_pill_rect_.left + 12.0f, address_pill_rect_.top + 5.0f,
-          address_pill_rect_.right - 10.0f, address_pill_rect_.bottom - 5.0f};
+  return {address_pill_rect_.left + 30.0f, address_pill_rect_.top + 5.0f,
+          address_pill_rect_.right - 12.0f, address_pill_rect_.bottom - 5.0f};
 }
 
 ChromeHitResult ChromeRenderer::HitTest(float x,
@@ -321,8 +353,16 @@ void ChromeRenderer::Render(const ChromeState& state) {
   if (state.is_fullscreen || !EnsureDeviceResources(state.theme_name)) return;
   ComputeLayout(state);
 
+  const auto pal = theme::GetPalette(state.theme_name);
   rt_->BeginDraw();
-  rt_->Clear(theme::GetPalette(state.theme_name).titlebar_bg);
+  rt_->Clear(pal.titlebar_bg);
+
+  // Subtle ambient top edge accent sheen
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> sheen;
+  rt_->CreateSolidColorBrush(WithAlpha(pal.accent, 0.08f), sheen.GetAddressOf());
+  if (sheen) {
+    rt_->FillRectangle({0.0f, 0.0f, width_dip_, 1.0f}, sheen.Get());
+  }
 
   DrawTabStrip(state);
   DrawWindowButtons(state);
@@ -339,6 +379,26 @@ void ChromeRenderer::Render(const ChromeState& state) {
 }
 
 void ChromeRenderer::DrawTabStrip(const ChromeState& state) {
+  const auto pal = theme::GetPalette(state.theme_name);
+
+  // Zerg angular crest badge on the far left
+  {
+    D2D1_RECT_F badge{10.0f, 10.0f, 32.0f, 32.0f};
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> bg;
+    rt_->CreateSolidColorBrush(WithAlpha(pal.accent, 0.22f), bg.GetAddressOf());
+    rt_->FillRoundedRectangle(D2D1::RoundedRect(badge, 6.0f, 6.0f), bg.Get());
+    rt_->DrawRoundedRectangle(D2D1::RoundedRect(badge, 6.0f, 6.0f), brush_accent_.Get(), 1.2f);
+    // Crisp "Z" vector bolt inside crest
+    rt_->DrawLine({16.0f, 16.5f}, {26.0f, 16.5f}, brush_text_primary_.Get(), 1.9f);
+    rt_->DrawLine({26.0f, 16.5f}, {16.0f, 25.5f}, brush_accent2_.Get(), 1.9f);
+    rt_->DrawLine({16.0f, 25.5f}, {26.0f, 25.5f}, brush_text_primary_.Get(), 1.9f);
+  }
+
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> active_glow;
+  rt_->CreateSolidColorBrush(WithAlpha(pal.accent, 0.22f), active_glow.GetAddressOf());
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> sep_brush;
+  rt_->CreateSolidColorBrush(WithAlpha(pal.border, 0.65f), sep_brush.GetAddressOf());
+
   for (size_t i = 0; i < state.tabs.size() && i < tab_rects_.size(); ++i) {
     const auto& tab = state.tabs[i];
     const auto& r = tab_rects_[i];
@@ -347,144 +407,374 @@ void ChromeRenderer::DrawTabStrip(const ChromeState& state) {
          state.hover.zone == ChromeHitZone::TabClose) &&
         state.hover.index == static_cast<int>(i);
 
-    ID2D1SolidColorBrush* fill =
-        tab.is_active ? brush_toolbar_.Get()
-                      : (hovered ? brush_tab_hover_.Get()
-                                 : brush_tab_inactive_.Get());
-    D2D1_ROUNDED_RECT rr =
-        D2D1::RoundedRect(r, theme::kTabCornerRadiusDip, theme::kTabCornerRadiusDip);
-    rt_->FillRoundedRectangle(rr, fill);
-    if (tab.is_active) {
-      rt_->FillRectangle({r.left, r.bottom - 8.0f, r.right, r.bottom}, fill);
-      rt_->FillRectangle({r.left + 10.0f, r.top, r.right - 10.0f, r.top + 2.0f},
-                         brush_accent_.Get());
+    // Subtle divider between inactive tabs
+    if (!tab.is_active && !hovered && i > 0 && !state.tabs[i - 1].is_active && sep_brush) {
+      rt_->DrawLine({r.left - 2.0f, r.top + 8.0f}, {r.left - 2.0f, r.bottom - 8.0f},
+                    sep_brush.Get(), 1.0f);
     }
 
-    D2D1_RECT_F title_rc{r.left + 10.0f, r.top, r.right - 24.0f, r.bottom};
-    std::wstring label;
-    if (tab.is_muted) label += L"[M] ";
-    else if (tab.is_playing_audio) label += L"\x266A ";
-    if (tab.is_sleeping) label += L"[Z] ";
-    label += tab.title.empty() ? L"New Tab" : tab.title;
+    D2D1_ROUNDED_RECT rr =
+        D2D1::RoundedRect(r, theme::kTabCornerRadiusDip, theme::kTabCornerRadiusDip);
+    if (tab.is_active) {
+      // Elevated active tab seamlessly merged into toolbar
+      rt_->FillRoundedRectangle(rr, brush_toolbar_.Get());
+      rt_->FillRectangle({r.left, r.bottom - 10.0f, r.right, r.bottom},
+                         brush_toolbar_.Get());
+      // Subtle hairline around top/sides of active tab
+      rt_->DrawRoundedRectangle(rr, brush_border_.Get(), 1.0f);
+      rt_->FillRectangle({r.left + 1.0f, r.bottom - 2.0f, r.right - 1.0f, r.bottom + 1.0f},
+                         brush_toolbar_.Get());
+      // Soft top accent glow bar
+      if (active_glow) {
+        rt_->FillRoundedRectangle(
+            D2D1::RoundedRect({r.left + 10.0f, r.top + 1.0f, r.right - 10.0f, r.top + 7.0f}, 3.0f, 3.0f),
+            active_glow.Get());
+      }
+      rt_->FillRoundedRectangle(
+          D2D1::RoundedRect({r.left + 14.0f, r.top, r.right - 14.0f, r.top + 2.5f}, 1.5f, 1.5f),
+          brush_accent_.Get());
+    } else if (hovered) {
+      rt_->FillRoundedRectangle(rr, brush_tab_hover_.Get());
+    }
 
+    // Small status dot on left of tab title (accent when active, green if playing audio, dim if sleeping)
+    const float dot_x = r.left + 13.0f;
+    const float dot_y = (r.top + r.bottom) * 0.5f;
+    if (tab.is_playing_audio && !tab.is_muted) {
+      rt_->FillEllipse(D2D1::Ellipse({dot_x, dot_y}, 3.2f, 3.2f), brush_accent2_.Get());
+    } else if (tab.is_muted) {
+      rt_->DrawEllipse(D2D1::Ellipse({dot_x, dot_y}, 3.0f, 3.0f), brush_text_muted_.Get(), 1.2f);
+    } else if (tab.is_loading) {
+      rt_->FillEllipse(D2D1::Ellipse({dot_x, dot_y}, 3.0f, 3.0f), brush_accent_.Get());
+    } else if (tab.is_active) {
+      rt_->FillEllipse(D2D1::Ellipse({dot_x, dot_y}, 2.6f, 2.6f), brush_accent_.Get());
+    } else {
+      Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> sc;
+      rt_->CreateSolidColorBrush(WithAlpha(HashSiteColor(tab.title), tab.is_sleeping ? 0.35f : 0.72f), sc.GetAddressOf());
+      if (sc) rt_->FillEllipse(D2D1::Ellipse({dot_x, dot_y}, 2.4f, 2.4f), sc.Get());
+    }
+
+    D2D1_RECT_F title_rc{r.left + 23.0f, r.top, r.right - 26.0f, r.bottom};
+    std::wstring label = tab.title.empty() ? L"New Tab" : tab.title;
     ID2D1SolidColorBrush* tb =
         tab.is_active ? brush_text_primary_.Get()
                       : (tab.is_sleeping ? brush_text_muted_.Get()
-                                         : brush_text_secondary_.Get());
+                                         : (hovered ? brush_text_primary_.Get()
+                                                    : brush_text_secondary_.Get()));
     rt_->DrawText(label.c_str(), static_cast<UINT32>(label.size()),
                   text_format_tab_.Get(), title_rc, tb);
 
+    // Tab close button
     const bool chov = (state.hover.zone == ChromeHitZone::TabClose &&
                        state.hover.index == static_cast<int>(i));
-    if (chov) {
-      rt_->FillRoundedRectangle(D2D1::RoundedRect(tab_close_rects_[i], 4.0f, 4.0f),
-                                brush_btn_hover_.Get());
+    if (tab.is_active || hovered || chov) {
+      if (chov) {
+        rt_->FillRoundedRectangle(D2D1::RoundedRect(tab_close_rects_[i], 4.5f, 4.5f),
+                                  brush_close_hover_.Get());
+      }
+      const float cx = (tab_close_rects_[i].left + tab_close_rects_[i].right) * 0.5f;
+      const float cy = (tab_close_rects_[i].top + tab_close_rects_[i].bottom) * 0.5f;
+      ID2D1SolidColorBrush* xb = chov ? brush_text_primary_.Get() : brush_text_muted_.Get();
+      rt_->DrawLine({cx - 3.2f, cy - 3.2f}, {cx + 3.2f, cy + 3.2f}, xb, 1.35f);
+      rt_->DrawLine({cx + 3.2f, cy - 3.2f}, {cx - 3.2f, cy + 3.2f}, xb, 1.35f);
     }
-    DrawGlyph(L"\x00D7", tab_close_rects_[i],
-              chov ? brush_text_primary_.Get() : brush_text_secondary_.Get());
   }
 
-  if (state.hover.zone == ChromeHitZone::NewTab) {
-    rt_->FillRoundedRectangle(D2D1::RoundedRect(new_tab_rect_, 6.0f, 6.0f),
-                              brush_btn_hover_.Get());
+  // New tab "+" button
+  {
+    const bool nhov = (state.hover.zone == ChromeHitZone::NewTab);
+    if (nhov) {
+      rt_->FillRoundedRectangle(D2D1::RoundedRect(new_tab_rect_, 7.0f, 7.0f),
+                                brush_btn_hover_.Get());
+    }
+    const float cx = (new_tab_rect_.left + new_tab_rect_.right) * 0.5f;
+    const float cy = (new_tab_rect_.top + new_tab_rect_.bottom) * 0.5f;
+    ID2D1SolidColorBrush* pb = nhov ? brush_text_primary_.Get() : brush_text_secondary_.Get();
+    rt_->DrawLine({cx - 5.0f, cy}, {cx + 5.0f, cy}, pb, 1.5f);
+    rt_->DrawLine({cx, cy - 5.0f}, {cx, cy + 5.0f}, pb, 1.5f);
   }
-  DrawGlyph(L"+", new_tab_rect_, brush_text_secondary_.Get());
 }
 
 void ChromeRenderer::DrawWindowButtons(const ChromeState& state) {
-  auto draw_btn = [&](const D2D1_RECT_F& r, const wchar_t* g, ChromeHitZone z,
-                      bool is_close) {
+  auto draw_btn = [&](const D2D1_RECT_F& r, ChromeHitZone z, bool is_close) {
     const bool hov = (state.hover.zone == z);
     if (hov) {
       rt_->FillRectangle(r, is_close ? brush_close_hover_.Get()
                                      : brush_btn_hover_.Get());
     }
-    DrawGlyph(g, r,
-              hov ? brush_text_primary_.Get() : brush_text_secondary_.Get());
+    const float cx = (r.left + r.right) * 0.5f;
+    const float cy = (r.top + r.bottom) * 0.5f;
+    ID2D1SolidColorBrush* b = hov ? brush_text_primary_.Get() : brush_text_secondary_.Get();
+    if (z == ChromeHitZone::BtnMinimize) {
+      rt_->DrawLine({cx - 5.0f, cy + 0.5f}, {cx + 5.0f, cy + 0.5f}, b, 1.25f);
+    } else if (z == ChromeHitZone::BtnMaximize) {
+      if (state.is_maximized) {
+        rt_->DrawRectangle({cx - 3.0f, cy - 5.0f, cx + 5.0f, cy + 3.0f}, b, 1.15f);
+        rt_->FillRectangle({cx - 5.0f, cy - 2.5f, cx + 3.0f, cy + 5.0f},
+                           hov ? brush_btn_hover_.Get() : brush_titlebar_.Get());
+        rt_->DrawRectangle({cx - 5.0f, cy - 2.5f, cx + 3.0f, cy + 5.0f}, b, 1.15f);
+      } else {
+        rt_->DrawRectangle({cx - 4.5f, cy - 4.5f, cx + 4.5f, cy + 4.5f}, b, 1.2f);
+      }
+    } else {
+      rt_->DrawLine({cx - 4.5f, cy - 4.5f}, {cx + 4.5f, cy + 4.5f}, b, 1.35f);
+      rt_->DrawLine({cx + 4.5f, cy - 4.5f}, {cx - 4.5f, cy + 4.5f}, b, 1.35f);
+    }
   };
-  draw_btn(btn_min_rect_, L"\x2013", ChromeHitZone::BtnMinimize, false);
-  draw_btn(btn_max_rect_, state.is_maximized ? L"\x2752" : L"\x25A1",
-           ChromeHitZone::BtnMaximize, false);
-  draw_btn(btn_close_rect_, L"\x00D7", ChromeHitZone::BtnClose, true);
+  draw_btn(btn_min_rect_, ChromeHitZone::BtnMinimize, false);
+  draw_btn(btn_max_rect_, ChromeHitZone::BtnMaximize, false);
+  draw_btn(btn_close_rect_, ChromeHitZone::BtnClose, true);
 }
 
 void ChromeRenderer::DrawToolbar(const ChromeState& state) {
+  const auto pal = theme::GetPalette(state.theme_name);
   const float top = theme::kTabStripHeightDip;
-  rt_->FillRectangle({0.0f, top, width_dip_, top + theme::kToolbarHeightDip},
-                     brush_toolbar_.Get());
+  const float tb_bot = top + theme::kToolbarHeightDip;
+  rt_->FillRectangle({0.0f, top, width_dip_, tb_bot}, brush_toolbar_.Get());
 
-  auto draw_tb = [&](const D2D1_RECT_F& r, const wchar_t* g, ChromeHitZone z,
-                     bool enabled, bool highlight = false, bool dot = false) {
+  // Subtle top border of toolbar (active tab merges cleanly over it)
+  rt_->DrawLine({0.0f, top + 0.5f}, {width_dip_, top + 0.5f}, brush_border_.Get(), 1.0f);
+  for (size_t i = 0; i < state.tabs.size() && i < tab_rects_.size(); ++i) {
+    if (state.tabs[i].is_active) {
+      rt_->FillRectangle({tab_rects_[i].left + 1.0f, top - 1.0f, tab_rects_[i].right - 1.0f, top + 2.0f},
+                         brush_toolbar_.Get());
+    }
+  }
+
+  auto prep_btn = [&](const D2D1_RECT_F& r, ChromeHitZone z, bool enabled,
+                      bool highlight, bool dot) -> ID2D1SolidColorBrush* {
     const bool hov = enabled && (state.hover.zone == z);
     if (hov) {
-      rt_->FillRoundedRectangle(D2D1::RoundedRect(r, 6.0f, 6.0f),
-                                brush_btn_hover_.Get());
+      rt_->FillRoundedRectangle(D2D1::RoundedRect(r, 8.0f, 8.0f), brush_btn_hover_.Get());
+    } else if (highlight) {
+      Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> hb;
+      rt_->CreateSolidColorBrush(WithAlpha(pal.accent, 0.16f), hb.GetAddressOf());
+      if (hb) rt_->FillRoundedRectangle(D2D1::RoundedRect(r, 8.0f, 8.0f), hb.Get());
     }
-    ID2D1SolidColorBrush* br =
-        !enabled ? brush_text_muted_.Get()
-                 : (highlight ? brush_accent_.Get()
-                              : (hov ? brush_text_primary_.Get()
-                                     : brush_text_secondary_.Get()));
-    DrawGlyph(g, r, br);
     if (dot) {
       rt_->FillEllipse(D2D1::Ellipse({r.right - 6.0f, r.top + 6.0f}, 3.0f, 3.0f),
                        brush_accent2_.Get());
     }
+    if (!enabled) return brush_text_muted_.Get();
+    if (highlight) return brush_accent_.Get();
+    return hov ? brush_text_primary_.Get() : brush_text_secondary_.Get();
   };
 
-  draw_tb(btn_back_rect_, L"\x2190", ChromeHitZone::BtnBack, state.can_go_back);
-  draw_tb(btn_fwd_rect_, L"\x2192", ChromeHitZone::BtnForward, state.can_go_forward);
-  draw_tb(btn_reload_rect_, state.active_is_loading ? L"\x00D7" : L"\x21BB",
-          ChromeHitZone::BtnReload, true);
-
-  D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(address_pill_rect_, 14.0f, 14.0f);
-  rt_->FillRoundedRectangle(pill, brush_address_pill_.Get());
-  rt_->DrawRoundedRectangle(
-      pill, state.address_focused ? brush_accent_.Get() : brush_border_.Get(),
-      state.address_focused ? 1.5f : 1.0f);
-
-  draw_tb(btn_copy_url_rect_, L"\x2398", ChromeHitZone::BtnCopyUrl, true);
-  draw_tb(btn_bookmark_rect_, state.active_is_bookmarked ? L"\x2605" : L"\x2606",
-          ChromeHitZone::BtnBookmark, true, state.active_is_bookmarked);
-  draw_tb(btn_pip_rect_, L"\x29C9", ChromeHitZone::BtnPip, true);
-  draw_tb(btn_dark_rect_, L"\x263E", ChromeHitZone::BtnForceDark, true,
-          state.active_force_dark);
-  draw_tb(btn_multi_rect_, L"\x229E", ChromeHitZone::BtnMultistream, true);
-
-  // Live RAM pill
+  // Back chevron
   {
-    const bool hov = (state.hover.zone == ChromeHitZone::BtnRamPill);
-    D2D1_ROUNDED_RECT pr = D2D1::RoundedRect(btn_ram_rect_, 8.0f, 8.0f);
-    rt_->FillRoundedRectangle(pr, hov ? brush_btn_hover_.Get() : brush_address_pill_.Get());
-    rt_->DrawRoundedRectangle(pr, brush_border_.Get(), 1.0f);
-    std::wstring txt = state.ram_mb > 0 ? (std::to_wstring(state.ram_mb) + L" MB") : L"-- MB";
-    rt_->DrawText(txt.c_str(), static_cast<UINT32>(txt.size()),
-                  text_format_pill_.Get(), btn_ram_rect_,
-                  brush_text_secondary_.Get());
+    auto* b = prep_btn(btn_back_rect_, ChromeHitZone::BtnBack, state.can_go_back, false, false);
+    const float cx = (btn_back_rect_.left + btn_back_rect_.right) * 0.5f;
+    const float cy = (btn_back_rect_.top + btn_back_rect_.bottom) * 0.5f;
+    rt_->DrawLine({cx + 2.5f, cy - 5.0f}, {cx - 2.5f, cy}, b, 1.7f);
+    rt_->DrawLine({cx - 2.5f, cy}, {cx + 2.5f, cy + 5.0f}, b, 1.7f);
+  }
+  // Forward chevron
+  {
+    auto* b = prep_btn(btn_fwd_rect_, ChromeHitZone::BtnForward, state.can_go_forward, false, false);
+    const float cx = (btn_fwd_rect_.left + btn_fwd_rect_.right) * 0.5f;
+    const float cy = (btn_fwd_rect_.top + btn_fwd_rect_.bottom) * 0.5f;
+    rt_->DrawLine({cx - 2.5f, cy - 5.0f}, {cx + 2.5f, cy}, b, 1.7f);
+    rt_->DrawLine({cx + 2.5f, cy}, {cx - 2.5f, cy + 5.0f}, b, 1.7f);
+  }
+  // Reload / Stop
+  {
+    auto* b = prep_btn(btn_reload_rect_, ChromeHitZone::BtnReload, true, false, false);
+    const float cx = (btn_reload_rect_.left + btn_reload_rect_.right) * 0.5f;
+    const float cy = (btn_reload_rect_.top + btn_reload_rect_.bottom) * 0.5f;
+    if (state.active_is_loading) {
+      rt_->DrawLine({cx - 4.0f, cy - 4.0f}, {cx + 4.0f, cy + 4.0f}, b, 1.7f);
+      rt_->DrawLine({cx + 4.0f, cy - 4.0f}, {cx - 4.0f, cy + 4.0f}, b, 1.7f);
+    } else {
+      rt_->DrawEllipse(D2D1::Ellipse({cx, cy}, 5.5f, 5.5f), b, 1.5f);
+      rt_->FillRectangle({cx + 1.5f, cy - 6.5f, cx + 7.0f, cy - 0.5f},
+                         state.hover.zone == ChromeHitZone::BtnReload ? brush_btn_hover_.Get() : brush_toolbar_.Get());
+      rt_->DrawLine({cx + 4.8f, cy - 4.8f}, {cx + 4.8f, cy - 1.0f}, b, 1.5f);
+      rt_->DrawLine({cx + 4.8f, cy - 1.0f}, {cx + 1.0f, cy - 1.0f}, b, 1.5f);
+    }
   }
 
-  // Green Adblock Shield counter pill
+  // Elevated Address Pill (Omnibox) with focus glow ring
+  {
+    D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(address_pill_rect_, 10.0f, 10.0f);
+    if (state.address_focused) {
+      Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> ring;
+      rt_->CreateSolidColorBrush(WithAlpha(pal.accent, 0.25f), ring.GetAddressOf());
+      if (ring) {
+        D2D1_RECT_F outer{address_pill_rect_.left - 2.0f, address_pill_rect_.top - 2.0f,
+                          address_pill_rect_.right + 2.0f, address_pill_rect_.bottom + 2.0f};
+        rt_->DrawRoundedRectangle(D2D1::RoundedRect(outer, 12.0f, 12.0f), ring.Get(), 3.0f);
+      }
+    }
+    rt_->FillRoundedRectangle(pill, brush_address_pill_.Get());
+    rt_->DrawRoundedRectangle(pill,
+                              state.address_focused ? brush_accent_.Get() : brush_border_.Get(),
+                              state.address_focused ? 1.4f : 1.0f);
+
+    // Subtle search/lock icon inside left edge of omnibox
+    const float ix = address_pill_rect_.left + 15.0f;
+    const float iy = (address_pill_rect_.top + address_pill_rect_.bottom) * 0.5f;
+    rt_->DrawEllipse(D2D1::Ellipse({ix - 1.0f, iy - 1.0f}, 4.2f, 4.2f),
+                     state.address_focused ? brush_accent_.Get() : brush_text_muted_.Get(), 1.4f);
+    rt_->DrawLine({ix + 2.1f, iy + 2.1f}, {ix + 5.0f, iy + 5.0f},
+                  state.address_focused ? brush_accent_.Get() : brush_text_muted_.Get(), 1.5f);
+  }
+
+  // Copy URL (overlapping pages)
+  {
+    auto* b = prep_btn(btn_copy_url_rect_, ChromeHitZone::BtnCopyUrl, true, false, false);
+    const float cx = (btn_copy_url_rect_.left + btn_copy_url_rect_.right) * 0.5f;
+    const float cy = (btn_copy_url_rect_.top + btn_copy_url_rect_.bottom) * 0.5f;
+    rt_->DrawRoundedRectangle(D2D1::RoundedRect({cx - 5.0f, cy - 5.5f, cx + 2.0f, cy + 2.5f}, 1.5f, 1.5f), b, 1.3f);
+    rt_->DrawRoundedRectangle(D2D1::RoundedRect({cx - 2.0f, cy - 2.5f, cx + 5.0f, cy + 5.5f}, 1.5f, 1.5f), b, 1.3f);
+  }
+
+  // Bookmark star (drawn cleanly)
+  {
+    auto* b = prep_btn(btn_bookmark_rect_, ChromeHitZone::BtnBookmark, true, state.active_is_bookmarked, false);
+    DrawGlyph(state.active_is_bookmarked ? L"\x2605" : L"\x2606", btn_bookmark_rect_, b);
+  }
+
+  // Picture-in-Picture (outer frame + small corner box)
+  {
+    auto* b = prep_btn(btn_pip_rect_, ChromeHitZone::BtnPip, true, false, false);
+    const float cx = (btn_pip_rect_.left + btn_pip_rect_.right) * 0.5f;
+    const float cy = (btn_pip_rect_.top + btn_pip_rect_.bottom) * 0.5f;
+    rt_->DrawRoundedRectangle(D2D1::RoundedRect({cx - 6.5f, cy - 5.0f, cx + 6.5f, cy + 5.0f}, 2.0f, 2.0f), b, 1.35f);
+    rt_->FillRectangle({cx + 0.5f, cy + 0.2f, cx + 4.8f, cy + 3.4f}, b);
+  }
+
+  // Force Dark Mode (moon glyph)
+  {
+    auto* b = prep_btn(btn_dark_rect_, ChromeHitZone::BtnForceDark, true, state.active_force_dark, false);
+    DrawGlyph(L"\x263E", btn_dark_rect_, b);
+  }
+
+  // Multistream (2x2 crisp squares)
+  {
+    auto* b = prep_btn(btn_multi_rect_, ChromeHitZone::BtnMultistream, true, false, false);
+    const float cx = (btn_multi_rect_.left + btn_multi_rect_.right) * 0.5f;
+    const float cy = (btn_multi_rect_.top + btn_multi_rect_.bottom) * 0.5f;
+    rt_->DrawRectangle({cx - 5.5f, cy - 5.5f, cx - 1.0f, cy - 1.0f}, b, 1.3f);
+    rt_->DrawRectangle({cx + 1.0f, cy - 5.5f, cx + 5.5f, cy - 1.0f}, b, 1.3f);
+    rt_->DrawRectangle({cx - 5.5f, cy + 1.0f, cx - 1.0f, cy + 5.5f}, b, 1.3f);
+    rt_->DrawRectangle({cx + 1.0f, cy + 1.0f, cx + 5.5f, cy + 5.5f}, b, 1.3f);
+  }
+
+  // Live RAM pill with health dot
+  {
+    const bool hov = (state.hover.zone == ChromeHitZone::BtnRamPill);
+    D2D1_ROUNDED_RECT pr = D2D1::RoundedRect(btn_ram_rect_, 9.0f, 9.0f);
+    rt_->FillRoundedRectangle(pr, hov ? brush_btn_hover_.Get() : brush_address_pill_.Get());
+    rt_->DrawRoundedRectangle(pr, brush_border_.Get(), 1.0f);
+
+    D2D1_COLOR_F dot_c = theme::Hex(0x4ADE80);  // lean
+    if (state.ram_mb >= 1200) dot_c = theme::Hex(0xFB7185);
+    else if (state.ram_mb >= 700) dot_c = theme::Hex(0xFBBF24);
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> db;
+    rt_->CreateSolidColorBrush(dot_c, db.GetAddressOf());
+    const float cy = (btn_ram_rect_.top + btn_ram_rect_.bottom) * 0.5f;
+    if (db) rt_->FillEllipse(D2D1::Ellipse({btn_ram_rect_.left + 10.0f, cy}, 3.0f, 3.0f), db.Get());
+
+    D2D1_RECT_F tr{btn_ram_rect_.left + 14.0f, btn_ram_rect_.top, btn_ram_rect_.right - 4.0f, btn_ram_rect_.bottom};
+    std::wstring txt = state.ram_mb > 0 ? (std::to_wstring(state.ram_mb) + L" MB") : L"-- MB";
+    rt_->DrawText(txt.c_str(), static_cast<UINT32>(txt.size()),
+                  text_format_pill_.Get(), tr, brush_text_primary_.Get());
+  }
+
+  // Green Adblock Shield pill with drawn shield silhouette
   {
     const bool hov = (state.hover.zone == ChromeHitZone::BtnShields);
-    D2D1_ROUNDED_RECT sr = D2D1::RoundedRect(btn_shields_rect_, 8.0f, 8.0f);
+    D2D1_ROUNDED_RECT sr = D2D1::RoundedRect(btn_shields_rect_, 9.0f, 9.0f);
     rt_->FillRoundedRectangle(
         sr, state.adblock_enabled ? (hov ? brush_btn_hover_.Get() : brush_shield_bg_.Get())
                                   : brush_address_pill_.Get());
     rt_->DrawRoundedRectangle(
         sr, state.adblock_enabled ? brush_accent2_.Get() : brush_border_.Get(), 1.0f);
-    std::wstring txt = L"S " + std::to_wstring(state.ads_blocked);
+
+    ID2D1SolidColorBrush* sb = state.adblock_enabled ? brush_accent2_.Get() : brush_text_muted_.Get();
+    const float sx = btn_shields_rect_.left + 12.0f;
+    const float sy = (btn_shields_rect_.top + btn_shields_rect_.bottom) * 0.5f;
+    // Crisp mini shield outline
+    rt_->DrawLine({sx - 4.0f, sy - 4.0f}, {sx, sy - 5.5f}, sb, 1.3f);
+    rt_->DrawLine({sx, sy - 5.5f}, {sx + 4.0f, sy - 4.0f}, sb, 1.3f);
+    rt_->DrawLine({sx - 4.0f, sy - 4.0f}, {sx - 3.6f, sy + 1.0f}, sb, 1.3f);
+    rt_->DrawLine({sx + 4.0f, sy - 4.0f}, {sx + 3.6f, sy + 1.0f}, sb, 1.3f);
+    rt_->DrawLine({sx - 3.6f, sy + 1.0f}, {sx, sy + 5.2f}, sb, 1.3f);
+    rt_->DrawLine({sx + 3.6f, sy + 1.0f}, {sx, sy + 5.2f}, sb, 1.3f);
+
+    D2D1_RECT_F tr{btn_shields_rect_.left + 18.0f, btn_shields_rect_.top,
+                   btn_shields_rect_.right - 4.0f, btn_shields_rect_.bottom};
+    std::wstring txt = std::to_wstring(state.ads_blocked);
     rt_->DrawText(txt.c_str(), static_cast<UINT32>(txt.size()),
-                  text_format_pill_.Get(), btn_shields_rect_,
-                  state.adblock_enabled ? brush_accent2_.Get() : brush_text_muted_.Get());
+                  text_format_pill_.Get(), tr, sb);
   }
 
-  draw_tb(btn_downloads_rect_, L"\x2193", ChromeHitZone::BtnDownloads, true,
-          false, state.has_active_downloads);
-  draw_tb(btn_history_rect_, L"\x25F7", ChromeHitZone::BtnHistory, true);
-  draw_tb(btn_updates_rect_, L"\x2191", ChromeHitZone::BtnUpdates, true,
-          state.has_update_available, state.has_update_available);
-  draw_tb(btn_settings_rect_, L"\x2699", ChromeHitZone::BtnSettings, true);
-  draw_tb(btn_fullscreen_rect_, L"\x26F6", ChromeHitZone::BtnFullscreen, true);
+  // Downloads (arrow into tray)
+  {
+    auto* b = prep_btn(btn_downloads_rect_, ChromeHitZone::BtnDownloads, true, false, state.has_active_downloads);
+    const float cx = (btn_downloads_rect_.left + btn_downloads_rect_.right) * 0.5f;
+    const float cy = (btn_downloads_rect_.top + btn_downloads_rect_.bottom) * 0.5f;
+    rt_->DrawLine({cx, cy - 5.5f}, {cx, cy + 2.0f}, b, 1.5f);
+    rt_->DrawLine({cx - 3.2f, cy - 1.0f}, {cx, cy + 2.2f}, b, 1.5f);
+    rt_->DrawLine({cx + 3.2f, cy - 1.0f}, {cx, cy + 2.2f}, b, 1.5f);
+    rt_->DrawLine({cx - 5.5f, cy + 5.0f}, {cx + 5.5f, cy + 5.0f}, b, 1.5f);
+  }
+
+  // History (crisp clock)
+  {
+    auto* b = prep_btn(btn_history_rect_, ChromeHitZone::BtnHistory, true, false, false);
+    const float cx = (btn_history_rect_.left + btn_history_rect_.right) * 0.5f;
+    const float cy = (btn_history_rect_.top + btn_history_rect_.bottom) * 0.5f;
+    rt_->DrawEllipse(D2D1::Ellipse({cx, cy}, 5.8f, 5.8f), b, 1.35f);
+    rt_->DrawLine({cx, cy}, {cx, cy - 3.4f}, b, 1.35f);
+    rt_->DrawLine({cx, cy}, {cx + 2.8f, cy + 1.5f}, b, 1.35f);
+  }
+
+  // Updates (up arrow)
+  {
+    auto* b = prep_btn(btn_updates_rect_, ChromeHitZone::BtnUpdates, true,
+                       state.has_update_available, state.has_update_available);
+    const float cx = (btn_updates_rect_.left + btn_updates_rect_.right) * 0.5f;
+    const float cy = (btn_updates_rect_.top + btn_updates_rect_.bottom) * 0.5f;
+    rt_->DrawLine({cx, cy + 5.2f}, {cx, cy - 4.5f}, b, 1.5f);
+    rt_->DrawLine({cx - 3.5f, cy - 1.0f}, {cx, cy - 4.8f}, b, 1.5f);
+    rt_->DrawLine({cx + 3.5f, cy - 1.0f}, {cx, cy - 4.8f}, b, 1.5f);
+  }
+
+  // Settings gear
+  {
+    auto* b = prep_btn(btn_settings_rect_, ChromeHitZone::BtnSettings, true, false, false);
+    const float cx = (btn_settings_rect_.left + btn_settings_rect_.right) * 0.5f;
+    const float cy = (btn_settings_rect_.top + btn_settings_rect_.bottom) * 0.5f;
+    rt_->DrawEllipse(D2D1::Ellipse({cx, cy}, 3.0f, 3.0f), b, 1.4f);
+    for (int k = 0; k < 6; ++k) {
+      const float ang = static_cast<float>(k) * 3.14159265f / 3.0f;
+      rt_->DrawLine({cx + std::cos(ang) * 4.5f, cy + std::sin(ang) * 4.5f},
+                    {cx + std::cos(ang) * 6.4f, cy + std::sin(ang) * 6.4f}, b, 1.5f);
+    }
+  }
+
+  // Fullscreen corners
+  {
+    auto* b = prep_btn(btn_fullscreen_rect_, ChromeHitZone::BtnFullscreen, true, false, false);
+    const float cx = (btn_fullscreen_rect_.left + btn_fullscreen_rect_.right) * 0.5f;
+    const float cy = (btn_fullscreen_rect_.top + btn_fullscreen_rect_.bottom) * 0.5f;
+    const float d = 5.5f, l = 3.0f;
+    rt_->DrawLine({cx - d, cy - d}, {cx - d + l, cy - d}, b, 1.4f);
+    rt_->DrawLine({cx - d, cy - d}, {cx - d, cy - d + l}, b, 1.4f);
+    rt_->DrawLine({cx + d, cy - d}, {cx + d - l, cy - d}, b, 1.4f);
+    rt_->DrawLine({cx + d, cy - d}, {cx + d, cy - d + l}, b, 1.4f);
+    rt_->DrawLine({cx - d, cy + d}, {cx - d + l, cy + d}, b, 1.4f);
+    rt_->DrawLine({cx - d, cy + d}, {cx - d, cy + d - l}, b, 1.4f);
+    rt_->DrawLine({cx + d, cy + d}, {cx + d - l, cy + d}, b, 1.4f);
+    rt_->DrawLine({cx + d, cy + d}, {cx + d, cy + d - l}, b, 1.4f);
+  }
+
+  // Subtle glowing loading strip along bottom edge of toolbar
+  if (state.active_is_loading) {
+    rt_->FillRectangle({0.0f, tb_bot - 2.0f, width_dip_ * 0.65f, tb_bot}, brush_accent_.Get());
+    rt_->FillRectangle({width_dip_ * 0.65f, tb_bot - 2.0f, width_dip_ * 0.85f, tb_bot}, brush_accent2_.Get());
+  }
 }
 
 void ChromeRenderer::DrawBookmarksBar(const ChromeState& state) {
@@ -498,10 +788,18 @@ void ChromeRenderer::DrawBookmarksBar(const ChromeState& state) {
     const bool hov = (state.hover.zone == ChromeHitZone::BookmarkItem &&
                       state.hover.index == static_cast<int>(i));
     if (hov) {
-      rt_->FillRoundedRectangle(D2D1::RoundedRect(r, 5.0f, 5.0f),
+      rt_->FillRoundedRectangle(D2D1::RoundedRect(r, 6.0f, 6.0f),
                                 brush_btn_hover_.Get());
     }
-    D2D1_RECT_F tr{r.left + 8.0f, r.top, r.right - 8.0f, r.bottom};
+    // Colored mini site dot for visual rhythm & soul
+    const float cy = (r.top + r.bottom) * 0.5f;
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> db;
+    rt_->CreateSolidColorBrush(
+        HashSiteColor(state.bookmarks[i].url + L" " + state.bookmarks[i].title),
+        db.GetAddressOf());
+    if (db) rt_->FillEllipse(D2D1::Ellipse({r.left + 10.0f, cy}, 3.0f, 3.0f), db.Get());
+
+    D2D1_RECT_F tr{r.left + 19.0f, r.top, r.right - 8.0f, r.bottom};
     rt_->DrawText(state.bookmarks[i].title.c_str(),
                   static_cast<UINT32>(state.bookmarks[i].title.size()),
                   text_format_bm_.Get(), tr,

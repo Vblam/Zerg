@@ -44,62 +44,227 @@ std::string GetQueryParam(const std::string& query, const std::string& key) {
 
 std::string ThemeVarsCss() {
   const std::string th = SettingsStore::Instance().Get().theme;
-  if (th == "indigo") return ":root{--bg:#070b18;--card:#0e152b;--card2:#162040;--border:#243154;--text:#f1f5f9;--muted:#94a3b8;--accent:#6366f1;--accent2:#38bdf8;}";
-  if (th == "crimson") return ":root{--bg:#12060a;--card:#1b0b11;--card2:#28111a;--border:#3e1b29;--text:#fff1f2;--muted:#fda4af;--accent:#ef4444;--accent2:#fb7185;}";
-  if (th == "emerald") return ":root{--bg:#06120e;--card:#0b1e17;--card2:#122e24;--border:#1d4234;--text:#ecfdf5;--muted:#6ee7b7;--accent:#10b981;--accent2:#34d399;}";
-  if (th == "amber") return ":root{--bg:#120c05;--card:#1c140a;--card2:#291d0f;--border:#423018;--text:#fffbeb;--muted:#fcd34d;--accent:#f59e0b;--accent2:#fbbf24;}";
-  if (th == "oled") return ":root{--bg:#000000;--card:#0a0a0d;--card2:#141419;--border:#23232b;--text:#fafafa;--muted:#a1a1aa;--accent:#a855f7;--accent2:#e879f9;}";
-  return ":root{--bg:#07060d;--card:#100d1d;--card2:#1a1530;--border:#2c244d;--text:#f5f3ff;--muted:#a1a1aa;--accent:#9146ff;--accent2:#53fc18;}";
+  if (th == "indigo") {
+    return ":root{--bg:#060a16;--bg2:#0c1326;--card:rgba(14,22,43,.78);--card-solid:#0e162b;--card2:#162242;--border:rgba(129,140,248,.22);--border-soft:rgba(255,255,255,.07);--text:#f8fafc;--muted:#94a3b8;--accent:#818cf8;--accent2:#38bdf8;--glow:rgba(129,140,248,.22);--glow2:rgba(56,189,248,.12);}";
+  }
+  if (th == "crimson") {
+    return ":root{--bg:#100509;--bg2:#1a0910;--card:rgba(30,11,19,.8);--card-solid:#1e0b13;--card2:#2e121e;--border:rgba(244,63,94,.24);--border-soft:rgba(255,255,255,.07);--text:#fff1f2;--muted:#fda4af;--accent:#f43f5e;--accent2:#fb923c;--glow:rgba(244,63,94,.22);--glow2:rgba(251,146,60,.12);}";
+  }
+  if (th == "emerald") {
+    return ":root{--bg:#05100c;--bg2:#0a1c15;--card:rgba(13,36,28,.8);--card-solid:#0d241c;--card2:#14362a;--border:rgba(16,185,129,.24);--border-soft:rgba(255,255,255,.07);--text:#ecfdf5;--muted:#6ee7b7;--accent:#10b981;--accent2:#34d399;--glow:rgba(16,185,129,.22);--glow2:rgba(52,211,153,.12);}";
+  }
+  if (th == "amber") {
+    return ":root{--bg:#110b04;--bg2:#1b1207;--card:rgba(34,23,10,.8);--card-solid:#22170a;--card2:#33220f;--border:rgba(245,158,11,.24);--border-soft:rgba(255,255,255,.07);--text:#fffbeb;--muted:#fde68a;--accent:#f59e0b;--accent2:#fde047;--glow:rgba(245,158,11,.2);--glow2:rgba(253,224,71,.1);}";
+  }
+  if (th == "oled") {
+    return ":root{--bg:#000000;--bg2:#09090d;--card:rgba(12,12,18,.9);--card-solid:#0c0c12;--card2:#171721;--border:rgba(192,132,252,.22);--border-soft:rgba(255,255,255,.08);--text:#fafafa;--muted:#a1a1aa;--accent:#c084fc;--accent2:#f472b6;--glow:rgba(192,132,252,.18);--glow2:rgba(244,114,182,.09);}";
+  }
+  return ":root{--bg:#07060e;--bg2:#100d1f;--card:rgba(19,16,36,.78);--card-solid:#131024;--card2:#1e1838;--border:rgba(157,92,255,.24);--border-soft:rgba(255,255,255,.07);--text:#f5f3ff;--muted:#a9a2be;--accent:#9d5cff;--accent2:#53fc18;--glow:rgba(157,92,255,.22);--glow2:rgba(83,252,24,.09);}";
 }
 
 std::string BuildCommonHead(const std::string& title) {
-  return "<!doctype html><html><head><meta charset='utf-8'><title>" + title +
+  return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + title +
          " - Zerg</title><style>" + ThemeVarsCss() +
          R"CSS(
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh}
-.shell{max-width:980px;margin:0 auto;padding:28px 24px 64px}
-.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px;border-bottom:1px solid var(--border);padding-bottom:14px;align-items:center}
-.brand{font-weight:800;font-size:16px;color:var(--accent);margin-right:12px;letter-spacing:.4px}
-.nav a{color:var(--muted);text-decoration:none;padding:6px 12px;border-radius:8px;font-weight:600;font-size:13px}
-.nav a:hover{background:var(--card2);color:var(--text)}
-.nav a.active{background:rgba(145,70,255,.18);color:var(--text);border:1px solid var(--accent)}
-h1{font-size:24px;font-weight:700;margin-bottom:6px}
-.sub{color:var(--muted);margin-bottom:22px;font-size:13px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:16px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+html{color-scheme:dark}
+body{
+  background:
+    radial-gradient(900px 480px at 14% -8%,var(--glow),transparent 62%),
+    radial-gradient(760px 440px at 92% 6%,var(--glow2),transparent 58%),
+    radial-gradient(circle at 1px 1px,rgba(255,255,255,.045) 1px,transparent 0) 0 0/26px 26px,
+    var(--bg);
+  color:var(--text);
+  font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+.shell{max-width:1020px;margin:0 auto;padding:20px 24px 72px}
+.nav{
+  position:sticky;top:12px;z-index:20;
+  display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+  padding:8px 12px;margin-bottom:28px;
+  background:rgba(10,8,20,.72);
+  backdrop-filter:blur(16px);
+  border:1px solid var(--border-soft);
+  border-radius:16px;
+  box-shadow:0 12px 36px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.brand{
+  display:inline-flex;align-items:center;gap:8px;
+  font-weight:800;font-size:15px;letter-spacing:.4px;
+  color:var(--text);text-decoration:none;margin-right:8px;padding:4px 8px 4px 4px;
+}
+.brand-mark{
+  width:26px;height:26px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),#4c1d95);
+  border:1px solid rgba(255,255,255,.18);
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 0 16px var(--glow);
+}
+.ver{
+  font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;
+  background:rgba(255,255,255,.06);color:var(--muted);border:1px solid var(--border-soft);
+}
+.nav-links{display:flex;gap:4px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+.nav-links a{
+  color:var(--muted);text-decoration:none;
+  padding:6px 11px;border-radius:10px;
+  font-weight:600;font-size:12.5px;
+  border:1px solid transparent;
+  transition:all .16s ease;
+}
+.nav-links a:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.nav-links a.active{
+  background:linear-gradient(135deg,rgba(157,92,255,.22),rgba(157,92,255,.08));
+  color:var(--text);border-color:var(--border);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.page-head{margin-bottom:22px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
+.sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.sec-title{
+  font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:1.1px;
+  color:var(--muted);margin:20px 4px 10px;display:flex;align-items:center;gap:8px;
+}
+.sec-title::before{content:'';width:6px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.card{
+  background:var(--card);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--border-soft);
+  border-radius:18px;
+  padding:6px 20px;
+  margin-bottom:14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.card.pad{padding:18px 20px}
+.row{
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:14px 0;border-bottom:1px solid var(--border-soft);
+}
 .row:last-child{border-bottom:none}
-.label{font-weight:600}.hint{color:var(--muted);font-size:12px;margin-top:2px}
-input[type=text],input[type=number],select{background:#0b0a12;border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font:inherit;outline:none}
-input[type=text]:focus,select:focus{border-color:var(--accent)}
-input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
-input[type=range]{accent-color:var(--accent)}
-.btn{background:var(--accent);color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.btn:hover{filter:brightness(1.12)}
-.btn.sec{background:var(--card2);color:var(--text);border:1px solid var(--border)}
-.btn.danger{background:#dc2626}
-.toolbar{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap}
-.toolbar input{flex:1;min-width:200px}
-.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;border-bottom:1px solid rgba(255,255,255,.05)}
-.item:hover{background:var(--card2)}
+.label{font-weight:650;font-size:14px;color:var(--text)}
+.hint{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
+input[type=text],input[type=number],select{
+  background:rgba(0,0,0,.38);
+  border:1px solid var(--border-soft);
+  color:var(--text);padding:9px 12px;border-radius:10px;
+  font:inherit;font-size:13px;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+input[type=text]:focus,input[type=number]:focus,select:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px var(--glow);
+}
+select option{background:#100d1f;color:#f5f3ff}
+input[type=range]{accent-color:var(--accent);cursor:pointer;width:160px}
+
+/* Custom animated toggle switch */
+.sw{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0}
+.sw span{
+  position:absolute;inset:0;cursor:pointer;border-radius:999px;
+  background:rgba(255,255,255,.11);border:1px solid var(--border-soft);
+  transition:all .18s ease;
+}
+.sw span::before{
+  content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;
+  background:#e2e8f0;transition:transform .18s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 2px 5px rgba(0,0,0,.4);
+}
+.sw input:checked+span{
+  background:var(--accent);border-color:var(--accent);
+  box-shadow:0 0 14px var(--glow);
+}
+.sw input:checked+span::before{transform:translateX(20px);background:#fff}
+
+.btn{
+  background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 72%,#000));
+  color:#fff;border:1px solid rgba(255,255,255,.14);
+  padding:9px 16px;border-radius:11px;font-weight:700;cursor:pointer;
+  font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:7px;
+  box-shadow:0 6px 18px var(--glow);transition:transform .12s,filter .15s;
+}
+.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.sec{background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--border-soft);box-shadow:none}
+.btn.sec:hover{background:rgba(255,255,255,.11)}
+.btn.danger{background:linear-gradient(135deg,#e11d48,#9f1239);box-shadow:0 6px 18px rgba(225,29,72,.28)}
+.toolbar{display:flex;gap:10px;margin-bottom:14px;align-items:center;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:220px}
+.item{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:12px 12px;border-radius:12px;border-bottom:1px solid var(--border-soft);
+  transition:background .12s;
+}
+.item:last-child{border-bottom:none}
+.item:hover{background:rgba(255,255,255,.045)}
 .item-main{min-width:0;flex:1}
-.item-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item-url{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.item-url{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .item a{color:inherit;text-decoration:none}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(145,70,255,.18);color:#c4b5fd}
-.badge.ok{background:rgba(34,197,94,.18);color:#4ade80}
-.badge.err{background:rgba(239,68,68,.18);color:#f87171}
-.prog{height:8px;background:#0b0a12;border-radius:999px;overflow:hidden;margin-top:8px;border:1px solid var(--border)}
-.prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .2s}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.tile{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 14px;display:flex;flex-direction:column;gap:6px;position:relative;text-decoration:none;color:var(--text);transition:border-color .15s,transform .15s}
-.tile:hover{border-color:var(--accent);transform:translateY(-2px)}
-.tile-del{position:absolute;top:6px;right:8px;background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:12px;display:none}
-.tile:hover .tile-del{display:block}
-.stat-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.stat{flex:1;min-width:160px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
-.stat-num{font-size:24px;font-weight:800;color:var(--accent2)}
-.toast{position:fixed;bottom:20px;right:20px;background:var(--accent);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;display:none}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:11px;font-weight:750;background:rgba(157,92,255,.18);color:var(--text);
+  border:1px solid var(--border);
+}
+.badge.ok{background:rgba(34,197,94,.16);color:#4ade80;border-color:rgba(74,222,128,.3)}
+.badge.err{background:rgba(244,63,94,.16);color:#fb7185;border-color:rgba(251,113,133,.3)}
+.badge.warn{background:rgba(245,158,11,.16);color:#fcd34d;border-color:rgba(252,211,77,.3)}
+.prog{height:8px;background:rgba(0,0,0,.45);border-radius:999px;overflow:hidden;margin-top:10px;border:1px solid var(--border-soft)}
+.prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .25s ease}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px}
+.tile{
+  background:var(--card);border:1px solid var(--border-soft);border-radius:16px;
+  padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;
+  text-decoration:none;color:var(--text);
+  transition:border-color .16s,transform .16s,box-shadow .16s;
+}
+.tile:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.38),0 0 0 1px var(--glow)}
+.tile-ico{
+  width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:16px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
+}
+.tile-del{
+  position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:7px;
+  background:rgba(0,0,0,.45);border:1px solid var(--border-soft);color:var(--muted);
+  cursor:pointer;font-size:11px;display:none;align-items:center;justify-content:center;
+}
+.tile:hover .tile-del{display:flex}
+.tile-del:hover{background:#e11d48;color:#fff;border-color:#e11d48}
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:22px}
+.stat{
+  background:var(--card);border:1px solid var(--border-soft);border-radius:16px;
+  padding:16px 18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+.stat-num{font-size:28px;font-weight:800;letter-spacing:-.5px;color:var(--accent2);margin-top:4px}
+kbd{
+  display:inline-block;padding:2px 6px;border-radius:6px;font:600 11px/1.2 "Consolas",monospace;
+  background:rgba(255,255,255,.07);border:1px solid var(--border-soft);color:var(--text);
+}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:8px}
+.tcard{
+  cursor:pointer;padding:12px;border-radius:13px;border:1.5px solid var(--border-soft);
+  background:rgba(0,0,0,.28);transition:all .15s;display:flex;flex-direction:column;gap:8px;
+}
+.tcard:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.22)}
+.tcard.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+.tswatch{height:26px;border-radius:8px;border:1px solid rgba(255,255,255,.12)}
+.tname{font-size:12.5px;font-weight:700;color:var(--text)}
+.empty{text-align:center;padding:34px 16px;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.savebar{
+  position:sticky;bottom:16px;margin-top:20px;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:12px 16px;border-radius:14px;
+  background:rgba(10,8,20,.82);backdrop-filter:blur(16px);
+  border:1px solid var(--border);box-shadow:0 14px 36px rgba(0,0,0,.5);
+}
+.toast{
+  position:fixed;bottom:22px;right:22px;z-index:99;
+  background:var(--card-solid);color:var(--text);
+  border:1px solid var(--accent2);padding:10px 16px;border-radius:12px;
+  font-weight:700;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 18px var(--glow2);
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:all .2s ease;
+}
+.toast.show{opacity:1;transform:translateY(0)}
 </style></head><body><div class='shell'>)CSS";
 }
 
@@ -108,7 +273,11 @@ std::string BuildNav(const std::string& active) {
     return "<a href='" + href + "'" + (id == active ? " class='active'" : "") + ">" + label + "</a>";
   };
   const std::string multi_url = util::WideToUtf8(MultistreamServer::Instance().BuildUrl());
-  return "<div class='nav'><span class='brand'>ZERG v" ZERG_VERSION_STR "</span>" +
+  return "<div class='nav'>"
+         "<a class='brand' href='zerg://newtab'>"
+         "<span class='brand-mark'><svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='#fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><path d='M5 6h14L5 18h14'/></svg></span>"
+         "ZERG <span class='ver'>v" ZERG_VERSION_STR "</span></a>"
+         "<div class='nav-links'>" +
          link("newtab", "Home", "zerg://newtab") +
          link("multi", "Multistream", multi_url) +
          link("shields", "Shields", "zerg://shields") +
@@ -116,37 +285,65 @@ std::string BuildNav(const std::string& active) {
          link("history", "History", "zerg://history") +
          link("downloads", "Downloads", "zerg://downloads") +
          link("bookmarks", "Bookmarks", "zerg://bookmarks") +
-         link("updates", "Updates", "zerg://updates") + "</div>";
+         link("updates", "Updates", "zerg://updates") +
+         "</div></div>";
 }
 
 std::string RenderNewTabPage() {
   return BuildCommonHead("New Tab") + BuildNav("newtab") + R"HTML(
-<div style="text-align:center;margin:18px 0 24px">
-  <h1 style="font-size:32px;letter-spacing:-.5px">Zerg Browser</h1>
-  <div class="sub">Native Win32 + Direct2D &bull; Zero-bloat CEF 150 &bull; Built-in Adblock &amp; 7TV</div>
-  <form id="searchForm" style="max-width:560px;margin:0 auto;display:flex;gap:8px">
-    <input id="q" type="text" placeholder="Search the web or type a URL..." autofocus style="flex:1;padding:12px 16px;border-radius:12px;font-size:15px">
-    <button class="btn" type="submit" style="padding:0 20px;border-radius:12px">Go</button>
+<div style="text-align:center;margin:28px 0 30px">
+  <div id="clock" style="font-size:52px;font-weight:800;letter-spacing:-1.5px;line-height:1">00:00</div>
+  <div id="greet" class="sub" style="font-size:15px;margin-top:8px;margin-bottom:22px">Welcome back to Zerg.</div>
+  <form id="searchForm" style="max-width:620px;margin:0 auto;display:flex;gap:8px;padding:6px;background:rgba(10,8,20,.68);backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.42),0 0 36px var(--glow)">
+    <input id="q" type="text" placeholder="Search anything or drop a URL...  (try >multi, >dark, >settings)" autofocus style="flex:1;padding:11px 14px;border:none;background:transparent;box-shadow:none;font-size:15px">
+    <button class="btn" type="submit" style="border-radius:11px;padding:0 22px">Go</button>
   </form>
 </div>
 <div class="stat-row">
   <div class="stat"><div class="hint">Ads &amp; Trackers Blocked</div><div class="stat-num" id="sAds">0</div></div>
-  <div class="stat"><div class="hint">Total Browser RAM</div><div class="stat-num" id="sRam">-- MB</div></div>
-  <div class="stat"><div class="hint">Shortcuts</div><div class="hint" style="margin-top:6px;color:var(--text)">Alt+P PiP &bull; Alt+C Calc &bull; Alt+N Notes &bull; Ctrl+Shift+D Dark</div></div>
+  <div class="stat"><div class="hint">Browser RAM Usage</div><div class="stat-num" id="sRam">-- MB</div></div>
+  <div class="stat">
+    <div class="hint" style="margin-bottom:8px">Power Hotkeys</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted)">
+      <span><kbd>Alt+P</kbd> PiP</span>
+      <span><kbd>Alt+C</kbd> Calc</span>
+      <span><kbd>Alt+N</kbd> Notes</span>
+      <span><kbd>Ctrl+Shift+D</kbd> Dark</span>
+    </div>
+  </div>
 </div>
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-  <div class="label">Speed Dial</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+  <div class="sec-title" style="margin:0">Speed Dial</div>
   <button class="btn sec" onclick="addTile()">+ Add Tile</button>
 </div>
 <div class="grid" id="tiles"></div>
 </div>
 <script>
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-document.getElementById('searchForm').onsubmit=async(e)=>{
+const colors=['linear-gradient(135deg,#9146ff,#5b21b6)','linear-gradient(135deg,#ef4444,#991b1b)','linear-gradient(135deg,#22c55e,#15803d)','linear-gradient(135deg,#3b82f6,#1d4ed8)','linear-gradient(135deg,#f59e0b,#b45309)','linear-gradient(135deg,#ec4899,#9d174d)'];
+function pickColor(s){
+  s=String(s||'').toLowerCase();
+  if(s.includes('twitch'))return colors[0];
+  if(s.includes('youtube'))return colors[1];
+  if(s.includes('kick'))return colors[2];
+  if(s.includes('github'))return 'linear-gradient(135deg,#475569,#1e293b)';
+  let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+  return colors[h%colors.length];
+}
+function tick(){
+  const d=new Date();
+  document.getElementById('clock').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const hr=d.getHours();
+  const g=hr<5?'Late-night grind?':hr<12?'Good morning.':hr<18?'Good afternoon.':'Good evening.';
+  document.getElementById('greet').textContent=g+' Native Direct2D &bull; Zero-bloat CEF 150.';
+  document.getElementById('greet').innerHTML=g+' Native Direct2D &middot; Zero-bloat CEF 150 &middot; Built-in 7TV.';
+}
+tick();setInterval(tick,15000);
+document.getElementById('searchForm').onsubmit=(e)=>{
   e.preventDefault();
   const q=document.getElementById('q').value.trim();
   if(!q)return;
-  if(/^https?:\/\//i.test(q)||(!q.includes(' ')&&q.includes('.')))location.href=/^https?:\/\//i.test(q)?q:'https://'+q;
+  if(/^https?:\/\//i.test(q)||/^zerg:\/\//i.test(q)||(!q.includes(' ')&&q.includes('.')))location.href=/^(https?|zerg):\/\//i.test(q)?q:'https://'+q;
   else location.href='https://www.google.com/search?q='+encodeURIComponent(q);
 };
 async function load(){
@@ -154,7 +351,11 @@ async function load(){
   document.getElementById('sAds').textContent=st.ads_blocked;
   document.getElementById('sRam').textContent=(st.ram_mb||'--')+' MB';
   const box=document.getElementById('tiles');
-  box.innerHTML=tiles.map(t=>`<a class="tile" href="${esc(t.url)}"><button class="tile-del" onclick="delTile(event,${t.id})">X</button><div style="font-weight:700;font-size:15px">${esc(t.title)}</div><div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.url)}</div></a>`).join('');
+  box.innerHTML=tiles.map(t=>{
+    const host=String(t.url||'').replace(/^https?:\/\/(www\.)?/,'').split('/')[0];
+    const ch=(String(t.title||host||'?')[0]||'?').toUpperCase();
+    return `<a class="tile" href="${esc(t.url)}"><button class="tile-del" onclick="delTile(event,${t.id})">x</button><div class="tile-ico" style="background:${pickColor(t.url+' '+t.title)}">${esc(ch)}</div><div><div style="font-weight:750;font-size:14.5px">${esc(t.title)}</div><div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(host)}</div></div></a>`;
+  }).join('');
 }
 async function addTile(){
   const title=prompt('Tile title (e.g. Twitch):');if(!title)return;
@@ -169,39 +370,47 @@ load();
 
 std::string RenderShieldsPage() {
   return BuildCommonHead("Shields") + BuildNav("shields") + R"HTML(
-<h1>Zerg Shields &amp; Privacy</h1>
-<div class="sub">Native C++ network adblocker, Twitch HLS adblock, YouTube adblock &amp; SponsorBlock.</div>
+<div class="page-head">
+  <div><h1>Shields &amp; Privacy</h1><div class="sub">Native C++ network adblocker, Twitch HLS adblock, YouTube SponsorBlock &amp; tracker stripping.</div></div>
+  <span class="badge ok" id="sState">Shields UP</span>
+</div>
 <div class="stat-row">
   <div class="stat"><div class="hint">Blocked This Session</div><div class="stat-num" id="sAds">0</div></div>
-  <div class="stat"><div class="hint">Active Protection</div><div class="stat-num" style="font-size:18px;margin-top:4px" id="sState">Active</div></div>
+  <div class="stat"><div class="hint">Protection Engine</div><div class="stat-num" style="font-size:20px;margin-top:8px;color:var(--text)">CEF Network + VAFT</div></div>
 </div>
+<div class="sec-title">Protection Layers</div>
 <div class="card">
-  <div class="row"><div><div class="label">Network Ad &amp; Tracker Blocker</div><div class="hint">Blocks 100+ ad/tracker/popup domains at the CEF network layer</div></div><input id="enable_adblock" type="checkbox"></div>
-  <div class="row"><div><div class="label">Twitch Stream Adblock</div><div class="hint">VAFT-style HLS Worker backup playlist interceptor (preserves 1080p60 &amp; React chat)</div></div><input id="enable_twitch_adblock" type="checkbox"></div>
-  <div class="row"><div><div class="label">YouTube SponsorBlock</div><div class="hint">Auto-skips sponsor, self-promo, intro &amp; outro segments</div></div><input id="enable_sponsorblock" type="checkbox"></div>
-  <div class="row"><div><div class="label">Cookie Banner Dismisser</div><div class="hint">Automatically rejects or hides GDPR cookie popups</div></div><input id="enable_cookie_dismisser" type="checkbox"></div>
-  <div class="row"><div><div class="label">Strip Tracking URL Parameters</div><div class="hint">Removes utm_*, fbclid, gclid, si, igsh, etc. from links</div></div><input id="strip_tracking_params" type="checkbox"></div>
+  <div class="row"><div><div class="label">Network Ad &amp; Tracker Blocker</div><div class="hint">Blocks 100+ ad, telemetry, and popup domains before they even hit the renderer</div></div><label class="sw"><input id="enable_adblock" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">Twitch Stream Adblock</div><div class="hint">VAFT-style HLS Worker backup playlist interceptor (preserves 1080p60 &amp; React chat)</div></div><label class="sw"><input id="enable_twitch_adblock" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">YouTube SponsorBlock</div><div class="hint">Auto-skips sponsor, self-promo, intro &amp; outro segments</div></div><label class="sw"><input id="enable_sponsorblock" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">Cookie Banner Dismisser</div><div class="hint">Automatically rejects or hides noisy GDPR cookie popups</div></div><label class="sw"><input id="enable_cookie_dismisser" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">Strip Tracking URL Parameters</div><div class="hint">Removes utm_*, fbclid, gclid, si, igsh, and similar tracking tags</div></div><label class="sw"><input id="strip_tracking_params" type="checkbox"><span></span></label></div>
 </div>
-<div class="card">
-  <div class="label" style="margin-bottom:8px">Whitelisted Sites (Shields Off)</div>
-  <div class="toolbar"><input id="wlInput" type="text" placeholder="Add domain to whitelist (e.g. example.com)"><button class="btn" onclick="addWl()">Add</button></div>
+<div class="sec-title">Whitelisted Sites (Shields Off)</div>
+<div class="card pad">
+  <div class="toolbar"><input id="wlInput" type="text" placeholder="Add domain to whitelist (e.g. example.com)"><button class="btn" onclick="addWl()">Add Domain</button></div>
   <div id="wlList"></div>
 </div>
-<button class="btn" onclick="save()">Save Shields Settings</button>
-<div class="toast" id="toast">Saved!</div></div>
+<div class="savebar">
+  <div class="hint">Changes apply immediately across open tabs.</div>
+  <button class="btn" onclick="save()">Save Shields Settings</button>
+</div>
+<div class="toast" id="toast">Shields saved</div></div>
 <script>
-let cfg={};
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1700);}
 async function load(){
   const [s,st]=await Promise.all([fetch('zerg://api/settings').then(r=>r.json()),fetch('zerg://api/stats').then(r=>r.json())]);
-  cfg=s;
   document.getElementById('sAds').textContent=st.ads_blocked;
-  document.getElementById('sState').textContent=s.enable_adblock?'Shields UP':'Paused';
+  const stEl=document.getElementById('sState');
+  stEl.textContent=s.enable_adblock?'Shields UP':'Paused';
+  stEl.className='badge '+(s.enable_adblock?'ok':'warn');
   for(const k of ['enable_adblock','enable_twitch_adblock','enable_sponsorblock','enable_cookie_dismisser','strip_tracking_params']){
     document.getElementById(k).checked=!!s[k];
   }
   const box=document.getElementById('wlList');
   const wl=s.adblock_whitelist||[];
-  box.innerHTML=wl.length?wl.map(h=>`<div class="item"><div class="item-title">${h}</div><button class="btn sec" onclick="toggleWl('${h}')">Remove</button></div>`).join(''):'<div class="hint">No whitelisted domains.</div>';
+  box.innerHTML=wl.length?wl.map(h=>`<div class="item"><div class="item-title">${esc(h)}</div><button class="btn sec" onclick="toggleWl('${esc(h)}')">Remove</button></div>`).join(''):'<div class="hint">No whitelisted domains. Shields are active everywhere.</div>';
 }
 async function save(){
   const q=new URLSearchParams({
@@ -212,7 +421,7 @@ async function save(){
     strip_tracking_params:document.getElementById('strip_tracking_params').checked?'1':'0'
   });
   await fetch('zerg://api/settings/save?'+q.toString());
-  const t=document.getElementById('toast');t.style.display='block';setTimeout(()=>t.style.display='none',1600);
+  showToast('Shields saved');
   load();
 }
 async function addWl(){const h=document.getElementById('wlInput').value.trim();if(!h)return;await fetch('zerg://api/shields/whitelist?host='+encodeURIComponent(h));document.getElementById('wlInput').value='';load();}
@@ -223,56 +432,95 @@ load();
 
 std::string RenderSettingsPage() {
   return BuildCommonHead("Settings") + BuildNav("settings") + R"HTML(
-<h1>Settings</h1>
-<div class="sub">Native C++20 Zerg Browser preferences. Most changes apply immediately.</div>
-<div class="card">
-  <div class="row"><div><div class="label">Theme Preset</div><div class="hint">Syncs instantly to both native Direct2D chrome and internal pages</div></div>
-    <select id="theme"><option value="juicer">Juicer (Violet &amp; Neon)</option><option value="indigo">Indigo</option><option value="crimson">Crimson</option><option value="emerald">Emerald</option><option value="amber">Amber</option><option value="oled">Pure OLED</option></select>
+<div class="page-head">
+  <div><h1>Settings</h1><div class="sub">Crafted for speed, low RAM, and your exact vibe. Theme syncs straight to native Direct2D.</div></div>
+  <span class="badge">Live Sync</span>
+</div>
+
+<div class="sec-title">Theme Studio</div>
+<div class="card pad">
+  <input id="theme" type="hidden" value="juicer">
+  <div class="themes" id="themeGrid">
+    <div class="tcard" data-theme="juicer"><div class="tswatch" style="background:linear-gradient(135deg,#07060e 0%,#9d5cff 58%,#53fc18 100%)"></div><div class="tname">Juicer</div></div>
+    <div class="tcard" data-theme="indigo"><div class="tswatch" style="background:linear-gradient(135deg,#060a16 0%,#818cf8 60%,#38bdf8 100%)"></div><div class="tname">Indigo</div></div>
+    <div class="tcard" data-theme="crimson"><div class="tswatch" style="background:linear-gradient(135deg,#100509 0%,#f43f5e 60%,#fb923c 100%)"></div><div class="tname">Crimson</div></div>
+    <div class="tcard" data-theme="emerald"><div class="tswatch" style="background:linear-gradient(135deg,#05100c 0%,#10b981 60%,#34d399 100%)"></div><div class="tname">Emerald</div></div>
+    <div class="tcard" data-theme="amber"><div class="tswatch" style="background:linear-gradient(135deg,#110b04 0%,#f59e0b 60%,#fde047 100%)"></div><div class="tname">Amber</div></div>
+    <div class="tcard" data-theme="oled"><div class="tswatch" style="background:linear-gradient(135deg,#000000 0%,#c084fc 60%,#f472b6 100%)"></div><div class="tname">Pure OLED</div></div>
   </div>
-  <div class="row"><div><div class="label">Homepage</div><div class="hint">Default page for new tabs</div></div><input id="homepage" type="text" style="width:280px"></div>
+</div>
+
+<div class="sec-title">General &amp; Chrome</div>
+<div class="card">
+  <div class="row"><div><div class="label">Homepage</div><div class="hint">Default page opened in new tabs</div></div><input id="homepage" type="text" style="width:270px"></div>
   <div class="row"><div><div class="label">Default Search Engine</div></div>
     <select id="search_engine"><option value="google">Google</option><option value="duckduckgo">DuckDuckGo</option><option value="brave">Brave Search</option><option value="startpage">Startpage</option></select>
   </div>
-  <div class="row"><div><div class="label">Show Bookmarks Bar</div><div class="hint">Toggle anytime with Ctrl+Shift+B</div></div><input id="show_bookmarks_bar" type="checkbox"></div>
-  <div class="row"><div><div class="label">Restore Previous Session</div><div class="hint">Reopen tabs from your last session on startup</div></div><input id="session_restore" type="checkbox"></div>
+  <div class="row"><div><div class="label">Show Bookmarks Bar</div><div class="hint">Toggle anytime with <kbd>Ctrl+Shift+B</kbd></div></div><label class="sw"><input id="show_bookmarks_bar" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">Restore Previous Session</div><div class="hint">Reopen your open tabs next time Zerg launches</div></div><label class="sw"><input id="session_restore" type="checkbox"><span></span></label></div>
 </div>
+
+<div class="sec-title">Streaming &amp; 7TV</div>
 <div class="card">
-  <div class="row"><div><div class="label">Built-in 7TV Emotes</div><div class="hint">Zero-extension 7TV emotes on Twitch &amp; Kick (including Multistream chat)</div></div><input id="enable_seventv" type="checkbox"></div>
-  <div class="row"><div><div class="label">Twitch Channel Points Auto-Claim</div><div class="hint">Automatically clicks bonus chests on Twitch</div></div><input id="enable_twitch_autoclaim" type="checkbox"></div>
-  <div class="row"><div><div class="label">YouTube Auto-Max-Quality</div><div class="hint">Forces highest available quality on YouTube videos (off by default)</div></div><input id="youtube_auto_max_quality" type="checkbox"></div>
+  <div class="row"><div><div class="label">Built-in 7TV Emotes</div><div class="hint">Zero-extension 7TV emotes on Twitch &amp; Kick (including Multistream chat)</div></div><label class="sw"><input id="enable_seventv" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">Twitch Channel Points Auto-Claim</div><div class="hint">Automatically clicks bonus chests while watching streams</div></div><label class="sw"><input id="enable_twitch_autoclaim" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">YouTube Auto-Max-Quality</div><div class="hint">Forces highest available playback quality on YouTube (off by default)</div></div><label class="sw"><input id="youtube_auto_max_quality" type="checkbox"><span></span></label></div>
 </div>
+
+<div class="sec-title">Engine &amp; Memory</div>
 <div class="card">
-  <div class="row"><div><div class="label">GPU Backend (restart required)</div><div class="hint">Direct3D 11 is fastest &amp; smoothest on Windows</div></div>
+  <div class="row"><div><div class="label">GPU Backend <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">Direct3D 11 delivers the smoothest frame pacing on Windows</div></div>
     <select id="gpu_backend"><option value="d3d11">Direct3D 11 (Recommended)</option><option value="d3d11on12">D3D11on12</option><option value="vulkan">Vulkan</option></select>
   </div>
-  <div class="row"><div><div class="label">Hardware Video Decode (restart)</div><div class="hint">NVDEC / D3D11 hardware H.264/HEVC video decoding</div></div><input id="hardware_video_decode" type="checkbox"></div>
-  <div class="row"><div><div class="label">Renderer Process Limit (restart)</div><div class="hint">Lower = less RAM (2 to 8)</div></div><input id="renderer_process_limit" type="number" min="2" max="8" style="width:90px"></div>
-  <div class="row"><div><div class="label">V8 JS Heap Limit MB (restart)</div><div class="hint">Default 384 MB keeps Twitch/YouTube lean</div></div><input id="js_heap_limit_mb" type="number" min="256" max="2048" step="64" style="width:110px"></div>
-  <div class="row"><div><div class="label">Sleep Idle Tabs (minutes)</div><div class="hint">Frees RAM on inactive tabs without working-set hacks (0 = off)</div></div><input id="sleep_minutes" type="number" min="0" max="120" style="width:90px"></div>
+  <div class="row"><div><div class="label">Hardware Video Decode <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">NVDEC / D3D11 hardware H.264 &amp; HEVC decode</div></div><label class="sw"><input id="hardware_video_decode" type="checkbox"><span></span></label></div>
+  <div class="row"><div><div class="label">Renderer Process Limit <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">Lower = less RAM (2 to 8)</div></div><input id="renderer_process_limit" type="number" min="2" max="8" style="width:92px"></div>
+  <div class="row"><div><div class="label">V8 JS Heap Limit MB <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">Default 384 MB keeps Twitch &amp; YouTube lean</div></div><input id="js_heap_limit_mb" type="number" min="256" max="2048" step="64" style="width:110px"></div>
+  <div class="row"><div><div class="label">Sleep Idle Tabs (minutes)</div><div class="hint">Cleanly sleeps inactive background tabs (0 = off)</div></div><input id="sleep_minutes" type="number" min="0" max="120" style="width:92px"></div>
 </div>
+
+<div class="sec-title">Sound Effects</div>
 <div class="card">
-  <div class="row"><div><div class="label">UI &amp; Keyboard Sound Effects</div><div class="hint">Optional typing SFX (OFF by default)</div></div><input id="sfx_enabled" type="checkbox"></div>
+  <div class="row"><div><div class="label">UI &amp; Keyboard Sound Effects</div><div class="hint">Optional typing SFX (OFF by default)</div></div><label class="sw"><input id="sfx_enabled" type="checkbox"><span></span></label></div>
   <div class="row"><div><div class="label">Sound Pack</div></div>
     <select id="sfx_pack"><option value="juicer">Juicer</option><option value="soft">Soft</option><option value="mechanical">Mechanical</option><option value="glass">Glass</option><option value="cyber">Cyber</option></select>
   </div>
-  <div class="row"><div><div class="label">SFX Volume (<span id="volLbl">35</span>%)</div></div>
-    <input id="sfx_volume" type="range" min="0" max="100" oninput="document.getElementById('volLbl').textContent=this.value">
+  <div class="row"><div><div class="label">SFX Volume</div></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <input id="sfx_volume" type="range" min="0" max="100" oninput="document.getElementById('volLbl').textContent=this.value+'%'">
+      <span class="badge" id="volLbl" style="min-width:46px;justify-content:center">35%</span>
+    </div>
   </div>
 </div>
-<button class="btn" onclick="save()">Save Settings</button>
-<div class="toast" id="toast">Settings saved!</div></div>
+
+<div class="savebar">
+  <div class="hint">Tip: Click any Theme swatch above to apply it instantly.</div>
+  <button class="btn" onclick="save(false)">Save Settings</button>
+</div>
+<div class="toast" id="toast">Settings saved</div></div>
 <script>
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600);}
+function setThemeUI(th){
+  document.getElementById('theme').value=th;
+  document.querySelectorAll('.tcard').forEach(el=>el.classList.toggle('sel',el.dataset.theme===th));
+}
+document.querySelectorAll('.tcard').forEach(el=>{
+  el.onclick=async()=>{
+    setThemeUI(el.dataset.theme);
+    await save(true);
+  };
+});
 async function load(){
   const s=await fetch('zerg://api/settings').then(r=>r.json());
-  for(const k of ['theme','homepage','search_engine','gpu_backend','renderer_process_limit','js_heap_limit_mb','sleep_minutes','sfx_pack','sfx_volume']){
+  setThemeUI(s.theme||'juicer');
+  for(const k of ['homepage','search_engine','gpu_backend','renderer_process_limit','js_heap_limit_mb','sleep_minutes','sfx_pack','sfx_volume']){
     document.getElementById(k).value=s[k];
   }
-  document.getElementById('volLbl').textContent=s.sfx_volume;
+  document.getElementById('volLbl').textContent=s.sfx_volume+'%';
   for(const k of ['show_bookmarks_bar','session_restore','enable_seventv','enable_twitch_autoclaim','youtube_auto_max_quality','hardware_video_decode','sfx_enabled']){
     document.getElementById(k).checked=!!s[k];
   }
 }
-async function save(){
+async function save(reloadAfter){
   const q=new URLSearchParams({
     theme:document.getElementById('theme').value,
     homepage:document.getElementById('homepage').value,
@@ -292,7 +540,8 @@ async function save(){
     sfx_volume:document.getElementById('sfx_volume').value
   });
   await fetch('zerg://api/settings/save?'+q.toString());
-  const t=document.getElementById('toast');t.style.display='block';setTimeout(()=>location.reload(),450);
+  showToast('Settings saved');
+  if(reloadAfter)setTimeout(()=>location.reload(),260);
 }
 load();
 </script></body></html>)HTML";
@@ -300,45 +549,50 @@ load();
 
 std::string RenderHistoryPage() {
   return BuildCommonHead("History") + BuildNav("history") + R"HTML(
-<h1>History</h1>
-<div class="sub">Pages you've visited in Zerg.</div>
-<div class="toolbar">
-  <input id="q" type="text" placeholder="Search history..." oninput="load()">
+<div class="page-head">
+  <div><h1>History</h1><div class="sub">Every page you've visited in Zerg, stored locally on your machine.</div></div>
   <button class="btn danger" onclick="clearAll()">Clear All</button>
 </div>
-<div class="card" id="list">Loading...</div></div>
+<div class="toolbar">
+  <input id="q" type="text" placeholder="Search titles or URLs..." oninput="load()">
+</div>
+<div class="card" id="list"><div class="empty">Loading history...</div></div></div>
 <script>
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){
   const q=document.getElementById('q').value;
   const rows=await fetch('zerg://api/history?q='+encodeURIComponent(q)).then(r=>r.json());
   const el=document.getElementById('list');
-  if(!rows.length){el.innerHTML='<div class="hint">No history entries found.</div>';return;}
-  el.innerHTML=rows.map(r=>`<div class="item"><div class="item-main"><a href="${esc(r.url)}"><div class="item-title">${esc(r.title)}</div><div class="item-url">${esc(r.url)}</div></a></div><button class="btn sec" onclick="del(${r.id})">Remove</button></div>`).join('');
+  if(!rows.length){el.innerHTML='<div class="empty"><b>Nothing here yet</b>Visited sites will show up right here.</div>';return;}
+  el.innerHTML=rows.map(r=>`<div class="item"><div class="item-main"><a href="${esc(r.url)}"><div class="item-title">${esc(r.title||r.url)}</div><div class="item-url">${esc(r.url)}</div></a></div><button class="btn sec" onclick="del(${r.id})">Remove</button></div>`).join('');
 }
 async function del(id){await fetch('zerg://api/history/delete?id='+id);load();}
-async function clearAll(){await fetch('zerg://api/history/clear');load();}
+async function clearAll(){if(!confirm('Clear all browsing history?'))return;await fetch('zerg://api/history/clear');load();}
 load();
 </script></body></html>)HTML";
 }
 
 std::string RenderDownloadsPage() {
   return BuildCommonHead("Downloads") + BuildNav("downloads") + R"HTML(
-<h1>Downloads</h1>
-<div class="sub">Active and completed file downloads.</div>
-<div class="card" id="list">Loading...</div></div>
+<div class="page-head">
+  <div><h1>Downloads</h1><div class="sub">Active and completed file downloads.</div></div>
+</div>
+<div class="card" id="list"><div class="empty">Loading downloads...</div></div></div>
 <script>
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=b=>b>1048576?(b/1048576).toFixed(1)+' MB':b>1024?(b/1024).toFixed(0)+' KB':b+' B';
 async function load(){
   const rows=await fetch('zerg://api/downloads').then(r=>r.json());
   const el=document.getElementById('list');
-  if(!rows.length){el.innerHTML='<div class="hint">No downloads yet.</div>';return;}
+  if(!rows.length){el.innerHTML='<div class="empty"><b>No downloads yet</b>Files you download will appear here with live progress.</div>';return;}
   el.innerHTML=rows.map(d=>{
-    const pct=d.percent>=0?d.percent:(d.total>0?Math.round(d.received*100/d.total):0);
-    const badge=d.complete?'<span class="badge ok">Complete</span>':d.canceled?'<span class="badge err">Canceled</span>':`<span class="badge">${pct}%</span>`;
-    const acts=d.complete?`<button class="btn sec" onclick="act('open',${d.id})">Open</button><button class="btn sec" onclick="act('folder',${d.id})">Show in Folder</button>`:(!d.canceled?`<button class="btn danger" onclick="act('cancel',${d.id})">Cancel</button>`:'');
-    return `<div class="item"><div class="item-main"><div class="item-title">${esc(d.name)} ${badge}</div><div class="item-url">${fmt(d.received)} / ${d.total>0?fmt(d.total):'?'}</div>${!d.complete&&!d.canceled?`<div class="prog"><div style="width:${pct}%"></div></div>`:''}</div><div style="display:flex;gap:8px">${acts}</div></div>`;
+    const done=d.state==='complete';
+    const canc=d.state==='canceled';
+    const pct=d.percent>=0?d.percent:(d.total_bytes>0?Math.round(d.received_bytes*100/d.total_bytes):0);
+    const badge=done?'<span class="badge ok">Complete</span>':canc?'<span class="badge err">Canceled</span>':`<span class="badge">${pct}%</span>`;
+    const acts=done?`<button class="btn sec" onclick="act('open',${d.id})">Open</button><button class="btn sec" onclick="act('folder',${d.id})">Show in Folder</button>`:(!canc?`<button class="btn danger" onclick="act('cancel',${d.id})">Cancel</button>`:'');
+    const spd=(!done&&!canc&&d.speed_bps>0)?` &middot; ${fmt(d.speed_bps)}/s`:'';
+    return `<div class="item"><div class="item-main"><div class="item-title">${esc(d.filename||'Download')} ${badge}</div><div class="item-url">${fmt(d.received_bytes||0)} / ${d.total_bytes>0?fmt(d.total_bytes):'?'}${spd}</div>${!done&&!canc?`<div class="prog"><div style="width:${pct}%"></div></div>`:''}</div><div style="display:flex;gap:8px">${acts}</div></div>`;
   }).join('');
 }
 async function act(a,id){await fetch('zerg://api/downloads/'+a+'?id='+id);load();}
@@ -348,20 +602,23 @@ load();setInterval(load,1200);
 
 std::string RenderBookmarksPage() {
   return BuildCommonHead("Bookmarks") + BuildNav("bookmarks") + R"HTML(
-<h1>Bookmarks</h1>
-<div class="sub">Saved sites shown on your bookmarks bar (Ctrl+Shift+B to toggle bar).</div>
-<div class="toolbar">
-  <input id="bt" type="text" placeholder="Title (e.g. Twitch)">
-  <input id="bu" type="text" placeholder="https://www.twitch.tv">
-  <button class="btn" onclick="addBm()">Add Bookmark</button>
+<div class="page-head">
+  <div><h1>Bookmarks</h1><div class="sub">Saved sites synced straight to your bookmarks bar (<kbd>Ctrl+Shift+B</kbd>).</div></div>
 </div>
-<div class="card" id="list">Loading...</div></div>
+<div class="card pad">
+  <div class="toolbar" style="margin-bottom:0">
+    <input id="bt" type="text" placeholder="Title (e.g. Twitch)">
+    <input id="bu" type="text" placeholder="https://www.twitch.tv">
+    <button class="btn" onclick="addBm()">+ Add Bookmark</button>
+  </div>
+</div>
+<div class="card" id="list"><div class="empty">Loading bookmarks...</div></div></div>
 <script>
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){
   const rows=await fetch('zerg://api/bookmarks').then(r=>r.json());
   const el=document.getElementById('list');
-  if(!rows.length){el.innerHTML='<div class="hint">No bookmarks yet.</div>';return;}
+  if(!rows.length){el.innerHTML='<div class="empty"><b>No bookmarks yet</b>Add one above or press <kbd>Ctrl+D</kbd> on any page.</div>';return;}
   el.innerHTML=rows.map(b=>`<div class="item"><div class="item-main"><a href="${esc(b.url)}"><div class="item-title">${esc(b.title)}</div><div class="item-url">${esc(b.url)}</div></a></div><button class="btn sec" onclick="del(${b.id})">Delete</button></div>`).join('');
 }
 async function addBm(){
@@ -377,16 +634,22 @@ load();
 
 std::string RenderUpdatesPage() {
   return BuildCommonHead("Updates") + BuildNav("updates") + R"HTML(
-<h1>Auto-Update</h1>
-<div class="sub">Checks GitHub Releases for <b>Vblam/Zerg</b> and swaps Zerg.exe silently in-place.</div>
+<div class="page-head">
+  <div><h1>Auto-Update</h1><div class="sub">Checks GitHub Releases for <b>Vblam/Zerg</b> and swaps Zerg.exe silently in-place.</div></div>
+  <span class="badge" id="statusBadge">Idle</span>
+</div>
 <div class="card">
-  <div class="row"><div><div class="label">Current Version</div></div><span class="badge">v<span id="cur"></span></span></div>
-  <div class="row"><div><div class="label">Latest Release</div><div class="hint" id="msg">Checking...</div></div><span class="badge" id="lat">-</span></div>
-  <div id="progWrap" style="display:none;margin-top:12px">
+  <div class="row"><div><div class="label">Installed Version</div><div class="hint">Running native C++20 + CEF 150 Alloy</div></div><span class="badge">v<span id="cur"></span></span></div>
+  <div class="row"><div><div class="label">Latest GitHub Release</div><div class="hint" id="msg">Click Check for Updates to query GitHub.</div></div><span class="badge ok" id="lat">-</span></div>
+  <div id="notesWrap" style="display:none;padding:12px 0;border-bottom:1px solid var(--border-soft)">
+    <div class="label" style="margin-bottom:6px">Release Notes</div>
+    <pre id="notes" style="white-space:pre-wrap;font:12.5px/1.5 'Segoe UI',sans-serif;color:var(--muted)"></pre>
+  </div>
+  <div id="progWrap" style="display:none;padding:14px 0">
     <div class="hint" id="progTxt">Downloading...</div>
     <div class="prog"><div id="progBar"></div></div>
   </div>
-  <div style="display:flex;gap:10px;margin-top:16px">
+  <div style="display:flex;gap:10px;padding:16px 0 10px">
     <button class="btn sec" onclick="checkNow()">Check for Updates</button>
     <button class="btn" id="installBtn" style="display:none" onclick="installNow()">Download &amp; Restart</button>
   </div>
@@ -395,17 +658,33 @@ std::string RenderUpdatesPage() {
 const fmtMB=b=>(b/1048576).toFixed(2)+' MB';
 async function poll(){
   const s=await fetch('zerg://api/update/status').then(r=>r.json());
-  document.getElementById('cur').textContent=s.current;
-  document.getElementById('lat').textContent=s.latest?('v'+s.latest):'-';
-  document.getElementById('msg').textContent=s.message||s.state;
-  const inst=document.getElementById('installBtn');
-  inst.style.display=(s.state==='available'&&s.download_url)?'inline-flex':'none';
+  document.getElementById('cur').textContent=s.current_version;
+  document.getElementById('lat').textContent=s.latest_version?('v'+s.latest_version.replace(/^v/,'')):'-';
+  const badge=document.getElementById('statusBadge');
+  badge.textContent=s.status.replace(/_/g,' ');
+  badge.className='badge '+(s.status==='up_to_date'||s.status==='available'?'ok':s.status==='error'?'err':'');
+  const msgMap={
+    idle:'Click Check for Updates to query GitHub.',
+    checking:'Checking Vblam/Zerg releases...',
+    up_to_date:'You are on the latest version.',
+    available:'New release is ready to install.',
+    downloading:'Downloading update...',
+    applying:'Swapping Zerg.exe and relaunching...',
+    error:s.error||'Update check failed.'
+  };
+  document.getElementById('msg').textContent=msgMap[s.status]||s.status;
+  const nw=document.getElementById('notesWrap');
+  if(s.release_notes){nw.style.display='block';document.getElementById('notes').textContent=s.release_notes;}
+  else{nw.style.display='none';}
+  document.getElementById('installBtn').style.display=(s.status==='available')?'inline-flex':'none';
   const pw=document.getElementById('progWrap');
-  if(s.state==='downloading'||s.state==='installing'){
+  if(s.status==='downloading'||s.status==='applying'){
     pw.style.display='block';
-    const pct=s.total>0?Math.min(100,Math.round(s.received*100/s.total)):0;
+    const pct=Math.max(0,Math.min(100,s.percent||0));
     document.getElementById('progBar').style.width=pct+'%';
-    document.getElementById('progTxt').textContent=s.state==='installing'?'Swapping Zerg.exe and relaunching...':`${pct}% (${fmtMB(s.received)} / ${s.total>0?fmtMB(s.total):'?'} at ${fmtMB(s.speed)}/s)`;
+    document.getElementById('progTxt').textContent=s.status==='applying'
+      ?'Swapping Zerg.exe and relaunching...'
+      :`${pct}% (${fmtMB(s.downloaded_bytes||0)} / ${s.total_bytes>0?fmtMB(s.total_bytes):'?'} at ${(s.speed_mbps||0).toFixed(2)} MB/s)`;
   }else{pw.style.display='none';}
 }
 async function checkNow(){await fetch('zerg://api/update/check');poll();}
@@ -416,8 +695,8 @@ poll();setInterval(poll,700);
 
 class MemoryResourceHandler final : public CefResourceHandler {
  public:
-  MemoryResourceHandler(std::string body, std::string mime)
-      : body_(std::move(body)), mime_(std::move(mime)) {}
+  MemoryResourceHandler(std::string body, std::string mime, std::string charset = "utf-8")
+      : body_(std::move(body)), mime_(std::move(mime)), charset_(std::move(charset)) {}
 
   bool Open(CefRefPtr<CefRequest> request,
             bool& handle_request,
@@ -430,6 +709,7 @@ class MemoryResourceHandler final : public CefResourceHandler {
                           int64_t& response_length,
                           CefString& redirectUrl) override {
     response->SetMimeType(mime_);
+    if (!charset_.empty()) response->SetCharset(charset_);
     response->SetStatus(200);
     response->SetHeaderByName("Cache-Control", "no-store", true);
     response_length = static_cast<int64_t>(body_.size());
@@ -456,6 +736,7 @@ class MemoryResourceHandler final : public CefResourceHandler {
  private:
   std::string body_;
   std::string mime_;
+  std::string charset_;
   size_t offset_ = 0;
 
   IMPLEMENT_REFCOUNTING(MemoryResourceHandler);
@@ -602,16 +883,16 @@ class ZergSchemeHandlerFactory final : public CefSchemeHandlerFactory {
     if (rest == "multi" || rest == "multistream") {
       const std::string target = util::WideToUtf8(MultistreamServer::Instance().BuildUrl(GetQueryParam(query, "c")));
       return new MemoryResourceHandler(
-          "<!doctype html><html><head><meta http-equiv='refresh' content='0;url=" + target + "'></head><body style='background:#07060d'></body></html>",
-          "text/html; charset=utf-8");
+          "<!doctype html><html><head><meta http-equiv='refresh' content='0;url=" + target + "'></head><body style='background:#07060e'></body></html>",
+          "text/html");
     }
-    if (rest == "shields") return new MemoryResourceHandler(RenderShieldsPage(), "text/html; charset=utf-8");
-    if (rest == "history") return new MemoryResourceHandler(RenderHistoryPage(), "text/html; charset=utf-8");
-    if (rest == "downloads") return new MemoryResourceHandler(RenderDownloadsPage(), "text/html; charset=utf-8");
-    if (rest == "bookmarks") return new MemoryResourceHandler(RenderBookmarksPage(), "text/html; charset=utf-8");
-    if (rest == "updates") return new MemoryResourceHandler(RenderUpdatesPage(), "text/html; charset=utf-8");
-    if (rest == "settings") return new MemoryResourceHandler(RenderSettingsPage(), "text/html; charset=utf-8");
-    return new MemoryResourceHandler(RenderNewTabPage(), "text/html; charset=utf-8");
+    if (rest == "shields") return new MemoryResourceHandler(RenderShieldsPage(), "text/html");
+    if (rest == "history") return new MemoryResourceHandler(RenderHistoryPage(), "text/html");
+    if (rest == "downloads") return new MemoryResourceHandler(RenderDownloadsPage(), "text/html");
+    if (rest == "bookmarks") return new MemoryResourceHandler(RenderBookmarksPage(), "text/html");
+    if (rest == "updates") return new MemoryResourceHandler(RenderUpdatesPage(), "text/html");
+    if (rest == "settings") return new MemoryResourceHandler(RenderSettingsPage(), "text/html");
+    return new MemoryResourceHandler(RenderNewTabPage(), "text/html");
   }
 
  private:
