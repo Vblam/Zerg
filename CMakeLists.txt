@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 cmake_policy(SET CMP0091 NEW)
+cmake_policy(SET CMP0141 NEW)
 
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" ZERG_VERSION LIMIT_COUNT 1)
 string(STRIP "${ZERG_VERSION}" ZERG_VERSION)
@@ -12,6 +13,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Match CEF's default static MSVC runtime (/MT) so Zerg.exe has zero VCRedist dependency.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
 # Stage all runtime binaries cleanly in build/bin/
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
