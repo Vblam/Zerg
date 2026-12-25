@@ -114,7 +114,7 @@ bool HttpGetString(const std::wstring& url, std::string& body, std::string& err)
     return false;
   }
 
-  HINTERNET hSession = WinHttpOpen(L"ZergBrowser/" ZERG_VERSION_WSTRING,
+  HINTERNET hSession = WinHttpOpen(L"ZergBrowser/" ZERG_VERSION_WSTR,
                                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                    WINHTTP_NO_PROXY_NAME,
                                    WINHTTP_NO_PROXY_BYPASS, 0);
@@ -198,7 +198,7 @@ void AutoUpdater::CheckForUpdatesAsync() {
   if (busy_.exchange(true)) return;
   {
     std::lock_guard<std::mutex> lock(mu_);
-    state_.current_version = ZERG_VERSION_STRING;
+    state_.current_version = ZERG_VERSION_STR;
     state_.status = "checking";
     state_.error_message.clear();
   }
@@ -207,7 +207,6 @@ void AutoUpdater::CheckForUpdatesAsync() {
   std::thread([this]() {
     const std::wstring api_url =
         L"https://api.github.com/repos/" +
-        util::Utf8ToWide(ZERG_GITHUB_OWNER) + L"/" +
         util::Utf8ToWide(ZERG_GITHUB_REPO) + L"/releases/latest";
 
     std::string body, err;
@@ -223,7 +222,7 @@ void AutoUpdater::CheckForUpdatesAsync() {
       state_.latest_version = tag;
       state_.release_notes = notes;
       state_.exe_download_url = exe_url;
-      if (!tag.empty() && IsNewerVersion(tag, ZERG_VERSION_STRING) && !exe_url.empty()) {
+      if (!tag.empty() && IsNewerVersion(tag, ZERG_VERSION_STR) && !exe_url.empty()) {
         state_.status = "available";
       } else {
         state_.status = "up_to_date";
@@ -269,7 +268,7 @@ void AutoUpdater::StartDownloadAndApplyAsync() {
       return;
     }
 
-    HINTERNET hSession = WinHttpOpen(L"ZergBrowser/" ZERG_VERSION_WSTRING,
+    HINTERNET hSession = WinHttpOpen(L"ZergBrowser/" ZERG_VERSION_WSTR,
                                      WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                      WINHTTP_NO_PROXY_NAME,
                                      WINHTTP_NO_PROXY_BYPASS, 0);
@@ -397,7 +396,7 @@ std::string AutoUpdater::ToJson() const {
   os << std::fixed << std::setprecision(2)
      << "{"
      << "\"status\":\"" << state_.status << "\","
-     << "\"current_version\":\"" << ZERG_VERSION_STRING << "\","
+     << "\"current_version\":\"" << ZERG_VERSION_STR << "\","
      << "\"latest_version\":\"" << util::JsonEscape(state_.latest_version) << "\","
      << "\"release_notes\":\"" << util::JsonEscape(state_.release_notes) << "\","
      << "\"error\":\"" << util::JsonEscape(state_.error_message) << "\","
