@@ -1104,11 +1104,22 @@ LRESULT CALLBACK MainWindow::FindEditProc(HWND hwnd,
 
 LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
   switch (msg) {
-    case kWmAppRefreshUi:
+    case kWmAppRefreshUi: {
       RefreshThemeBrushes();
       LayoutChildren();
       InvalidateChrome();
+      const auto s = SettingsStore::Instance().Get();
+      const std::string sfx_js = scripts::BuildTypingSfxScript(
+          s.sfx_pack, s.sfx_enabled ? s.sfx_volume : 0);
+      for (const auto& t : tabs_) {
+        if (!t.is_sleeping && t.browser) {
+          if (auto f = t.browser->GetMainFrame()) {
+            f->ExecuteJavaScript(sfx_js, "", 0);
+          }
+        }
+      }
       return 0;
+    }
 
     case kWmAppQuitForUpdate:
       PostMessageW(hwnd_, WM_CLOSE, 0, 0);

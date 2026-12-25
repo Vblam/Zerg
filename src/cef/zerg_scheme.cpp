@@ -347,7 +347,7 @@ document.getElementById('searchForm').onsubmit=(e)=>{
   else location.href='https://www.google.com/search?q='+encodeURIComponent(q);
 };
 async function load(){
-  const [st,tiles]=await Promise.all([fetch('zerg://api/stats').then(r=>r.json()),fetch('zerg://api/tiles').then(r=>r.json())]);
+  const [st,tiles]=await Promise.all([fetch('/api/stats').then(r=>r.json()),fetch('/api/tiles').then(r=>r.json())]);
   document.getElementById('sAds').textContent=st.ads_blocked;
   document.getElementById('sRam').textContent=(st.ram_mb||'--')+' MB';
   const box=document.getElementById('tiles');
@@ -360,10 +360,10 @@ async function load(){
 async function addTile(){
   const title=prompt('Tile title (e.g. Twitch):');if(!title)return;
   const url=prompt('URL (e.g. https://www.twitch.tv):');if(!url)return;
-  await fetch('zerg://api/tiles/add?title='+encodeURIComponent(title)+'&url='+encodeURIComponent(url));
+  await fetch('/api/tiles/add?title='+encodeURIComponent(title)+'&url='+encodeURIComponent(url));
   load();
 }
-async function delTile(e,id){e.preventDefault();e.stopPropagation();await fetch('zerg://api/tiles/delete?id='+id);load();}
+async function delTile(e,id){e.preventDefault();e.stopPropagation();await fetch('/api/tiles/delete?id='+id);load();}
 load();
 </script></body></html>)HTML";
 }
@@ -400,7 +400,7 @@ std::string RenderShieldsPage() {
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1700);}
 async function load(){
-  const [s,st]=await Promise.all([fetch('zerg://api/settings').then(r=>r.json()),fetch('zerg://api/stats').then(r=>r.json())]);
+  const [s,st]=await Promise.all([fetch('/api/settings').then(r=>r.json()),fetch('/api/stats').then(r=>r.json())]);
   document.getElementById('sAds').textContent=st.ads_blocked;
   const stEl=document.getElementById('sState');
   stEl.textContent=s.enable_adblock?'Shields UP':'Paused';
@@ -420,12 +420,12 @@ async function save(){
     enable_cookie_dismisser:document.getElementById('enable_cookie_dismisser').checked?'1':'0',
     strip_tracking_params:document.getElementById('strip_tracking_params').checked?'1':'0'
   });
-  await fetch('zerg://api/settings/save?'+q.toString());
+  await fetch('/api/settings/save?'+q.toString());
   showToast('Shields saved');
   load();
 }
-async function addWl(){const h=document.getElementById('wlInput').value.trim();if(!h)return;await fetch('zerg://api/shields/whitelist?host='+encodeURIComponent(h));document.getElementById('wlInput').value='';load();}
-async function toggleWl(h){await fetch('zerg://api/shields/whitelist?host='+encodeURIComponent(h));load();}
+async function addWl(){const h=document.getElementById('wlInput').value.trim();if(!h)return;await fetch('/api/shields/whitelist?host='+encodeURIComponent(h));document.getElementById('wlInput').value='';load();}
+async function toggleWl(h){await fetch('/api/shields/whitelist?host='+encodeURIComponent(h));load();}
 load();
 </script></body></html>)HTML";
 }
@@ -475,6 +475,7 @@ std::string RenderSettingsPage() {
   <div class="row"><div><div class="label">Hardware Video Decode <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">NVDEC / D3D11 hardware H.264 &amp; HEVC decode</div></div><label class="sw"><input id="hardware_video_decode" type="checkbox"><span></span></label></div>
   <div class="row"><div><div class="label">Renderer Process Limit <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">Lower = less RAM (2 to 8)</div></div><input id="renderer_process_limit" type="number" min="2" max="8" style="width:92px"></div>
   <div class="row"><div><div class="label">V8 JS Heap Limit MB <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">Default 384 MB keeps Twitch &amp; YouTube lean</div></div><input id="js_heap_limit_mb" type="number" min="256" max="2048" step="64" style="width:110px"></div>
+  <div class="row"><div><div class="label">Disable Background Throttling <span class="badge warn" style="margin-left:6px">Restart</span></div><div class="hint">Keeps background streams/timers at full speed (uses slightly more CPU)</div></div><label class="sw"><input id="disable_background_throttling" type="checkbox"><span></span></label></div>
   <div class="row"><div><div class="label">Sleep Idle Tabs (minutes)</div><div class="hint">Cleanly sleeps inactive background tabs (0 = off)</div></div><input id="sleep_minutes" type="number" min="0" max="120" style="width:92px"></div>
 </div>
 
@@ -488,6 +489,7 @@ std::string RenderSettingsPage() {
     <div style="display:flex;align-items:center;gap:12px">
       <input id="sfx_volume" type="range" min="0" max="100" oninput="document.getElementById('volLbl').textContent=this.value+'%'">
       <span class="badge" id="volLbl" style="min-width:46px;justify-content:center">35%</span>
+      <button class="btn sec" type="button" onclick="testSfx()">Test Sound</button>
     </div>
   </div>
 </div>
@@ -510,15 +512,32 @@ document.querySelectorAll('.tcard').forEach(el=>{
   };
 });
 async function load(){
-  const s=await fetch('zerg://api/settings').then(r=>r.json());
+  const s=await fetch('/api/settings').then(r=>r.json());
   setThemeUI(s.theme||'juicer');
   for(const k of ['homepage','search_engine','gpu_backend','renderer_process_limit','js_heap_limit_mb','sleep_minutes','sfx_pack','sfx_volume']){
     document.getElementById(k).value=s[k];
   }
   document.getElementById('volLbl').textContent=s.sfx_volume+'%';
-  for(const k of ['show_bookmarks_bar','session_restore','enable_seventv','enable_twitch_autoclaim','youtube_auto_max_quality','hardware_video_decode','sfx_enabled']){
+  for(const k of ['show_bookmarks_bar','session_restore','enable_seventv','enable_twitch_autoclaim','youtube_auto_max_quality','hardware_video_decode','disable_background_throttling','sfx_enabled']){
     document.getElementById(k).checked=!!s[k];
   }
+}
+function testSfx(){
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)return;
+  const c=new Ctx();if(c.state==='suspended')c.resume().catch(()=>{});
+  const vol=Math.max(5,parseInt(document.getElementById('sfx_volume').value||'35',10));
+  const pk=document.getElementById('sfx_pack').value||'juicer';
+  const now=c.currentTime,v=(vol/100)*0.24;
+  const osc=c.createOscillator(),g=c.createGain();
+  osc.type=pk==='cyber'?'sawtooth':(pk==='mechanical'?'triangle':'sine');
+  const f0=pk==='glass'?1080:pk==='cyber'?540:240;
+  const f1=pk==='glass'?520:pk==='cyber'?180:88;
+  osc.frequency.setValueAtTime(f0,now);
+  osc.frequency.exponentialRampToValueAtTime(f1,now+0.045);
+  g.gain.setValueAtTime(v,now);
+  g.gain.exponentialRampToValueAtTime(0.0001,now+0.065);
+  osc.connect(g);g.connect(c.destination);osc.start(now);osc.stop(now+0.07);
 }
 async function save(reloadAfter){
   const q=new URLSearchParams({
@@ -532,6 +551,7 @@ async function save(reloadAfter){
     youtube_auto_max_quality:document.getElementById('youtube_auto_max_quality').checked?'1':'0',
     gpu_backend:document.getElementById('gpu_backend').value,
     hardware_video_decode:document.getElementById('hardware_video_decode').checked?'1':'0',
+    disable_background_throttling:document.getElementById('disable_background_throttling').checked?'1':'0',
     renderer_process_limit:document.getElementById('renderer_process_limit').value,
     js_heap_limit_mb:document.getElementById('js_heap_limit_mb').value,
     sleep_minutes:document.getElementById('sleep_minutes').value,
@@ -539,10 +559,14 @@ async function save(reloadAfter){
     sfx_pack:document.getElementById('sfx_pack').value,
     sfx_volume:document.getElementById('sfx_volume').value
   });
-  await fetch('zerg://api/settings/save?'+q.toString());
-  showToast('Settings saved');
-  if(reloadAfter)setTimeout(()=>location.reload(),260);
+  await fetch('/api/settings/save?'+q.toString());
+  showToast('Saved');
+  if(reloadAfter)setTimeout(()=>location.reload(),220);
 }
+// Auto-save instantly on any toggle, dropdown, slider, or field change
+document.querySelectorAll('input[type=checkbox],select,input[type=range],input[type=number],input[type=text]').forEach(el=>{
+  el.addEventListener('change',()=>save(false));
+});
 load();
 </script></body></html>)HTML";
 }
@@ -561,13 +585,13 @@ std::string RenderHistoryPage() {
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){
   const q=document.getElementById('q').value;
-  const rows=await fetch('zerg://api/history?q='+encodeURIComponent(q)).then(r=>r.json());
+  const rows=await fetch('/api/history?q='+encodeURIComponent(q)).then(r=>r.json());
   const el=document.getElementById('list');
   if(!rows.length){el.innerHTML='<div class="empty"><b>Nothing here yet</b>Visited sites will show up right here.</div>';return;}
   el.innerHTML=rows.map(r=>`<div class="item"><div class="item-main"><a href="${esc(r.url)}"><div class="item-title">${esc(r.title||r.url)}</div><div class="item-url">${esc(r.url)}</div></a></div><button class="btn sec" onclick="del(${r.id})">Remove</button></div>`).join('');
 }
-async function del(id){await fetch('zerg://api/history/delete?id='+id);load();}
-async function clearAll(){if(!confirm('Clear all browsing history?'))return;await fetch('zerg://api/history/clear');load();}
+async function del(id){await fetch('/api/history/delete?id='+id);load();}
+async function clearAll(){if(!confirm('Clear all browsing history?'))return;await fetch('/api/history/clear');load();}
 load();
 </script></body></html>)HTML";
 }
@@ -582,7 +606,7 @@ std::string RenderDownloadsPage() {
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=b=>b>1048576?(b/1048576).toFixed(1)+' MB':b>1024?(b/1024).toFixed(0)+' KB':b+' B';
 async function load(){
-  const rows=await fetch('zerg://api/downloads').then(r=>r.json());
+  const rows=await fetch('/api/downloads').then(r=>r.json());
   const el=document.getElementById('list');
   if(!rows.length){el.innerHTML='<div class="empty"><b>No downloads yet</b>Files you download will appear here with live progress.</div>';return;}
   el.innerHTML=rows.map(d=>{
@@ -595,7 +619,7 @@ async function load(){
     return `<div class="item"><div class="item-main"><div class="item-title">${esc(d.filename||'Download')} ${badge}</div><div class="item-url">${fmt(d.received_bytes||0)} / ${d.total_bytes>0?fmt(d.total_bytes):'?'}${spd}</div>${!done&&!canc?`<div class="prog"><div style="width:${pct}%"></div></div>`:''}</div><div style="display:flex;gap:8px">${acts}</div></div>`;
   }).join('');
 }
-async function act(a,id){await fetch('zerg://api/downloads/'+a+'?id='+id);load();}
+async function act(a,id){await fetch('/api/downloads/'+a+'?id='+id);load();}
 load();setInterval(load,1200);
 </script></body></html>)HTML";
 }
@@ -616,7 +640,7 @@ std::string RenderBookmarksPage() {
 <script>
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){
-  const rows=await fetch('zerg://api/bookmarks').then(r=>r.json());
+  const rows=await fetch('/api/bookmarks').then(r=>r.json());
   const el=document.getElementById('list');
   if(!rows.length){el.innerHTML='<div class="empty"><b>No bookmarks yet</b>Add one above or press <kbd>Ctrl+D</kbd> on any page.</div>';return;}
   el.innerHTML=rows.map(b=>`<div class="item"><div class="item-main"><a href="${esc(b.url)}"><div class="item-title">${esc(b.title)}</div><div class="item-url">${esc(b.url)}</div></a></div><button class="btn sec" onclick="del(${b.id})">Delete</button></div>`).join('');
@@ -624,10 +648,10 @@ async function load(){
 async function addBm(){
   const t=document.getElementById('bt').value.trim(),u=document.getElementById('bu').value.trim();
   if(!u)return;
-  await fetch('zerg://api/bookmarks/add?title='+encodeURIComponent(t||u)+'&url='+encodeURIComponent(u));
+  await fetch('/api/bookmarks/add?title='+encodeURIComponent(t||u)+'&url='+encodeURIComponent(u));
   document.getElementById('bt').value='';document.getElementById('bu').value='';load();
 }
-async function del(id){await fetch('zerg://api/bookmarks/delete?id='+id);load();}
+async function del(id){await fetch('/api/bookmarks/delete?id='+id);load();}
 load();
 </script></body></html>)HTML";
 }
@@ -657,7 +681,7 @@ std::string RenderUpdatesPage() {
 <script>
 const fmtMB=b=>(b/1048576).toFixed(2)+' MB';
 async function poll(){
-  const s=await fetch('zerg://api/update/status').then(r=>r.json());
+  const s=await fetch('/api/update/status').then(r=>r.json());
   document.getElementById('cur').textContent=s.current_version;
   document.getElementById('lat').textContent=s.latest_version?('v'+s.latest_version.replace(/^v/,'')):'-';
   const badge=document.getElementById('statusBadge');
@@ -687,8 +711,8 @@ async function poll(){
       :`${pct}% (${fmtMB(s.downloaded_bytes||0)} / ${s.total_bytes>0?fmtMB(s.total_bytes):'?'} at ${(s.speed_mbps||0).toFixed(2)} MB/s)`;
   }else{pw.style.display='none';}
 }
-async function checkNow(){await fetch('zerg://api/update/check');poll();}
-async function installNow(){await fetch('zerg://api/update/install');poll();}
+async function checkNow(){await fetch('/api/update/check');poll();}
+async function installNow(){await fetch('/api/update/install');poll();}
 poll();setInterval(poll,700);
 </script></body></html>)HTML";
 }
@@ -712,6 +736,9 @@ class MemoryResourceHandler final : public CefResourceHandler {
     if (!charset_.empty()) response->SetCharset(charset_);
     response->SetStatus(200);
     response->SetHeaderByName("Cache-Control", "no-store", true);
+    response->SetHeaderByName("Access-Control-Allow-Origin", "*", true);
+    response->SetHeaderByName("Access-Control-Allow-Methods", "GET, POST, OPTIONS", true);
+    response->SetHeaderByName("Access-Control-Allow-Headers", "*", true);
     response_length = static_cast<int64_t>(body_.size());
   }
 
@@ -759,6 +786,11 @@ class ZergSchemeHandlerFactory final : public CefSchemeHandlerFactory {
       rest = rest.substr(0, qpos);
     }
     while (!rest.empty() && rest.back() == '/') rest.pop_back();
+
+    // Support both zerg://api/... and same-origin zerg://<page>/api/...
+    if (const auto api_pos = rest.find("/api/"); api_pos != std::string::npos) {
+      rest = rest.substr(api_pos + 1);
+    }
 
     if (rest == "api/stats") {
       std::ostringstream oss;
@@ -817,6 +849,7 @@ class ZergSchemeHandlerFactory final : public CefSchemeHandlerFactory {
       applyBool("enable_twitch_autoclaim", s.enable_twitch_autoclaim);
       applyBool("youtube_auto_max_quality", s.youtube_auto_max_quality);
       applyBool("hardware_video_decode", s.hardware_video_decode);
+      applyBool("disable_background_throttling", s.disable_background_throttling);
       applyBool("sfx_enabled", s.sfx_enabled);
       applyInt("renderer_process_limit", s.renderer_process_limit, 2, 8);
       applyInt("js_heap_limit_mb", s.js_heap_limit_mb, 256, 2048);

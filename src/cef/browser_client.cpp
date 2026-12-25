@@ -136,6 +136,17 @@ void BrowserClient::OnLoadEnd(CefRefPtr<CefBrowser> browser,
   CEF_REQUIRE_UI_THREAD();
   if (!frame) return;
   const std::string url = frame->GetURL().ToString();
+  const bool is_zerg = (url.rfind("zerg://", 0) == 0);
+  if (is_zerg) {
+    if (frame->IsMain()) {
+      const auto s = SettingsStore::Instance().Get();
+      if (s.sfx_enabled) {
+        frame->ExecuteJavaScript(
+            scripts::BuildTypingSfxScript(s.sfx_pack, s.sfx_volume), url, 0);
+      }
+    }
+    return;
+  }
   if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) return;
 
   const std::string host = util::ExtractHost(url);
