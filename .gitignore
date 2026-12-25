@@ -1,9 +1,9 @@
-# Build directories
-build/
-out/
-cef/
-cef_wrapper_prebuilt/
-dist/
+# Build directories (anchored to repo root so src/cef/ is tracked)
+/build/
+/out/
+/cef/
+/cef_wrapper_prebuilt/
+/dist/
 *.zip
 *.tar.bz2
 

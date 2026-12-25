@@ -91,7 +91,7 @@ if(MSVC)
   add_custom_command(TARGET Zerg POST_BUILD
     COMMAND mt.exe -nologo
       -manifest "${CMAKE_CURRENT_SOURCE_DIR}/resources/app.manifest"
-      -outputresource:"$<TARGET_FILE:Zerg>;#1"
+      "-outputresource:$<TARGET_FILE:Zerg>;#1"
     COMMENT "Embedding Per-Monitor V2 DPI manifest"
   )
 endif()
