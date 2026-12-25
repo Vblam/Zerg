@@ -1,5 +1,5 @@
 #define MyAppName "Zerg"
-#define MyAppVersion "0.1.3"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "Zerg"
 #define MyAppExeName "Zerg.exe"
 

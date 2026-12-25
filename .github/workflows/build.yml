@@ -10,10 +10,10 @@ permissions:
   contents: write
 
 env:
-  # Default CEF version (Windows 64-bit Minimal). Set repository variable
-  # CEF_DOWNLOAD_URL to swap in a proprietary-codecs (H.264/AAC) CEF build.
-  CEF_VERSION: "131.4.1+g437feba+chromium-131.0.6778.265"
-  CEF_CACHE_KEY_VERSION: "v1"
+  # CEF 150 LTS compiled with proprietary codecs (H.264, AAC, HEVC) via BoCEFwPC
+  # so Twitch 1080p60 / MP4 / HLS streams work natively without Error #4000.
+  CEF_VERSION: "150.0.24+g62e98ba+chromium-150.0.7871.289"
+  CEF_CACHE_KEY_VERSION: "v2-propcodecs"
 
 jobs:
   build-windows:
@@ -52,9 +52,9 @@ jobs:
           path: |
             cef
             cef_wrapper_prebuilt
-          key: cef-win64-${{ env.CEF_VERSION }}-${{ env.CEF_CACHE_KEY_VERSION }}-${{ vars.CEF_DOWNLOAD_URL != '' && 'custom' || 'spotify' }}
+          key: cef-win64-${{ env.CEF_VERSION }}-${{ env.CEF_CACHE_KEY_VERSION }}-${{ vars.CEF_DOWNLOAD_URL != '' && 'custom' || 'bocefwpc' }}
 
-      - name: Download CEF minimal distribution (cache miss)
+      - name: Download CEF proprietary-codecs distribution (cache miss)
         if: steps.cef-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
@@ -63,8 +63,8 @@ jobs:
           if ($customUrl) {
             $url = $customUrl
           } else {
-            $encoded = [System.Uri]::EscapeDataString("${{ env.CEF_VERSION }}")
-            $url = "https://cef-builds.spotifycdn.com/cef_binary_${encoded}_windows64_minimal.tar.bz2"
+            $ver = "${{ env.CEF_VERSION }}"
+            $url = "https://github.com/KodeinKoders/BoCEFwPC/releases/download/$ver/cef_binary_${ver}_windows64_minimal.tar.bz2"
           }
           Write-Host "Downloading CEF from $url"
           curl.exe -fSL --retry 3 -o cef.tar.bz2 "$url"
@@ -81,8 +81,6 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          # Build wrapper natively without sccache so MSVC /Zi + /FS PDB writes never hit C1041.
-          # The resulting libcef_dll_wrapper.lib is cached by actions/cache for all future builds.
           cmake -S cef -B cef_wrapper_build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DUSE_SANDBOX=OFF `

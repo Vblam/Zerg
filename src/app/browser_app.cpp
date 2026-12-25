@@ -1,6 +1,16 @@
 #include "app/browser_app.h"
 
+#include "include/cef_scheme.h"
+
 namespace zerg {
+
+void BrowserApp::OnRegisterCustomSchemes(
+    CefRawPtr<CefSchemeRegistrar> registrar) {
+  registrar->AddCustomScheme(
+      "zerg", CEF_SCHEME_OPTION_STANDARD | CEF_SCHEME_OPTION_LOCAL |
+                  CEF_SCHEME_OPTION_CORS_ENABLED |
+                  CEF_SCHEME_OPTION_FETCH_ENABLED);
+}
 
 void BrowserApp::OnBeforeCommandLineProcessing(
     const CefString& process_type,

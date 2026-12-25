@@ -6,7 +6,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 
+#include "cef/zerg_scheme.h"
+#include "core/bookmarks.h"
+#include "core/downloads.h"
+#include "core/history.h"
+#include "core/paths.h"
+#include "core/settings.h"
+#include "core/updater.h"
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
 #include "ui/theme.h"
@@ -17,14 +25,19 @@ namespace zerg {
 namespace {
 
 constexpr wchar_t kWindowClassName[] = L"ZergBrowserMainWindow";
-constexpr wchar_t kDefaultHomeUrl[] = L"https://www.google.com";
 constexpr UINT_PTR kAddressEditSubclassId = 1;
+constexpr UINT_PTR kFindEditSubclassId = 2;
+constexpr UINT_PTR kSleepTimerId = 1001;
+constexpr UINT kWmAppRefreshUi = WM_APP + 10;
+constexpr UINT kWmAppQuitForUpdate = WM_APP + 11;
 
 std::wstring NormalizeInputToUrl(const std::wstring& raw) {
   std::wstring s = raw;
   while (!s.empty() && iswspace(s.front())) s.erase(s.begin());
   while (!s.empty() && iswspace(s.back())) s.pop_back();
-  if (s.empty()) return kDefaultHomeUrl;
+  if (s.empty()) {
+    return util::Utf8ToWide(SettingsStore::Instance().Get().homepage);
+  }
 
   if (s.find(L"://") != std::wstring::npos ||
       s.rfind(L"about:", 0) == 0 ||
@@ -40,32 +53,23 @@ std::wstring NormalizeInputToUrl(const std::wstring& raw) {
     return (is_localhost ? L"http://" : L"https://") + s;
   }
 
-  std::wstring encoded;
-  encoded.reserve(s.size() + 16);
-  for (wchar_t ch : s) {
-    if (ch == L' ') {
-      encoded += L'+';
-    } else if (ch == L'&') {
-      encoded += L"%26";
-    } else if (ch == L'#') {
-      encoded += L"%23";
-    } else {
-      encoded += ch;
-    }
-  }
-  return L"https://www.google.com/search?q=" + encoded;
+  return SettingsStore::Instance().BuildSearchUrl(s);
 }
 
 }  // namespace
 
 MainWindow::~MainWindow() {
-  if (address_font_) DeleteObject(address_font_);
-  if (address_bg_brush_) DeleteObject(address_bg_brush_);
+  if (ui_font_) DeleteObject(ui_font_);
+  if (edit_bg_brush_) DeleteObject(edit_bg_brush_);
 }
 
 bool MainWindow::Create(HINSTANCE instance, int cmd_show) {
   instance_ = instance;
-  address_bg_brush_ = CreateSolidBrush(theme::kEditBgRef);
+  edit_bg_brush_ = CreateSolidBrush(theme::kEditBgRef);
+
+  SettingsStore::Instance().Load();
+  HistoryStore::Instance().Load();
+  BookmarkStore::Instance().Load();
 
   WNDCLASSEXW wc{};
   wc.cbSize = sizeof(wc);
@@ -83,6 +87,10 @@ bool MainWindow::Create(HINSTANCE instance, int cmd_show) {
       860, nullptr, nullptr, instance_, this);
   if (!hwnd_) return false;
 
+  RegisterZergSchemeHandler(hwnd_);
+  AutoUpdater::Instance().SetMainWindow(hwnd_);
+  AutoUpdater::Instance().CheckForUpdatesAsync();
+
   const BOOL dark = TRUE;
   DwmSetWindowAttribute(hwnd_, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark,
                         sizeof(dark));
@@ -92,7 +100,7 @@ bool MainWindow::Create(HINSTANCE instance, int cmd_show) {
   dpi_ = static_cast<float>(GetDpiForWindow(hwnd_));
   if (!renderer_.Initialize(hwnd_)) return false;
 
-  CreateAddressBar();
+  CreateEditControls();
 
   RECT rc{};
   GetClientRect(hwnd_, &rc);
@@ -103,52 +111,56 @@ bool MainWindow::Create(HINSTANCE instance, int cmd_show) {
   ShowWindow(hwnd_, cmd_show);
   UpdateWindow(hwnd_);
 
-  CreateTab(kDefaultHomeUrl, true);
+  SetTimer(hwnd_, kSleepTimerId, 60000, nullptr);
+
+  if (!SettingsStore::Instance().Get().session_restore || !RestoreSession()) {
+    CreateTab(util::Utf8ToWide(SettingsStore::Instance().Get().homepage), true);
+  }
   return true;
 }
 
-void MainWindow::CreateAddressBar() {
+void MainWindow::CreateEditControls() {
   address_edit_ = CreateWindowExW(
-      0, L"EDIT", L"",
-      WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_LEFT,
+      0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_LEFT,
       0, 0, 200, 22, hwnd_, nullptr, instance_, nullptr);
   SetWindowSubclass(address_edit_, &MainWindow::AddressEditProc,
                     kAddressEditSubclassId, reinterpret_cast<DWORD_PTR>(this));
-  UpdateAddressFont();
+
+  find_edit_ = CreateWindowExW(
+      WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL | ES_LEFT,
+      0, 0, 220, 26, hwnd_, nullptr, instance_, nullptr);
+  SetWindowSubclass(find_edit_, &MainWindow::FindEditProc,
+                    kFindEditSubclassId, reinterpret_cast<DWORD_PTR>(this));
+
+  UpdateEditFonts();
 }
 
-void MainWindow::UpdateAddressFont() {
-  if (address_font_) {
-    DeleteObject(address_font_);
-    address_font_ = nullptr;
+void MainWindow::UpdateEditFonts() {
+  if (ui_font_) {
+    DeleteObject(ui_font_);
+    ui_font_ = nullptr;
   }
   const int px = -static_cast<int>(std::round(13.0f * DpiScale()));
-  address_font_ = CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                              CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                              DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-  if (address_edit_ && address_font_) {
+  ui_font_ = CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                         CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                         DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+  if (address_edit_ && ui_font_) {
     SendMessageW(address_edit_, WM_SETFONT,
-                 reinterpret_cast<WPARAM>(address_font_), TRUE);
+                 reinterpret_cast<WPARAM>(ui_font_), TRUE);
+  }
+  if (find_edit_ && ui_font_) {
+    SendMessageW(find_edit_, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(ui_font_), TRUE);
   }
 }
 
-void MainWindow::CreateTab(const std::wstring& url, bool foreground) {
-  TabEntry entry;
-  entry.id = next_tab_id_++;
-  entry.url = url.empty() ? kDefaultHomeUrl : url;
-  entry.title = L"Loading...";
-  entry.last_active_tick = GetTickCount64();
-  entry.client = new BrowserClient(entry.id, this);
-
-  tabs_.push_back(std::move(entry));
-  const int new_index = static_cast<int>(tabs_.size()) - 1;
-
-  if (foreground || active_tab_index_ < 0) {
-    SelectTab(new_index);
-  } else {
-    InvalidateChrome();
-  }
+void MainWindow::SpawnBrowserForTab(int index) {
+  if (index < 0 || index >= static_cast<int>(tabs_.size())) return;
+  auto& tab = tabs_[index];
+  tab.is_sleeping = false;
+  tab.last_active_tick = GetTickCount64();
+  tab.client = new BrowserClient(tab.id, this);
 
   const RECT vp = GetBrowserViewportRect();
   CefWindowInfo window_info;
@@ -160,15 +172,49 @@ void MainWindow::CreateTab(const std::wstring& url, bool foreground) {
   CefBrowserSettings browser_settings;
   browser_settings.background_color = CefColorSetARGB(255, 9, 9, 11);
 
-  CefBrowserHost::CreateBrowser(window_info, tabs_[new_index].client,
-                                tabs_[new_index].url, browser_settings, nullptr,
-                                nullptr);
+  CefBrowserHost::CreateBrowser(window_info, tab.client, tab.url,
+                                browser_settings, nullptr, nullptr);
+}
+
+void MainWindow::CreateTab(const std::wstring& url, bool foreground) {
+  TabEntry entry;
+  entry.id = next_tab_id_++;
+  entry.url = url.empty()
+                  ? util::Utf8ToWide(SettingsStore::Instance().Get().homepage)
+                  : url;
+  entry.title = L"Loading...";
+  entry.last_active_tick = GetTickCount64();
+
+  tabs_.push_back(std::move(entry));
+  const int new_index = static_cast<int>(tabs_.size()) - 1;
+
+  if (foreground || active_tab_index_ < 0) {
+    SelectTab(new_index);
+  } else {
+    InvalidateChrome();
+  }
+
+  SpawnBrowserForTab(new_index);
+}
+
+void MainWindow::OpenOrFocusInternalTab(const std::wstring& zerg_url) {
+  for (int i = 0; i < static_cast<int>(tabs_.size()); ++i) {
+    if (tabs_[i].url.rfind(zerg_url, 0) == 0) {
+      SelectTab(i);
+      return;
+    }
+  }
+  CreateTab(zerg_url, true);
 }
 
 void MainWindow::SelectTab(int index) {
   if (index < 0 || index >= static_cast<int>(tabs_.size())) return;
   active_tab_index_ = index;
   tabs_[index].last_active_tick = GetTickCount64();
+
+  if (tabs_[index].is_sleeping && !tabs_[index].browser) {
+    SpawnBrowserForTab(index);
+  }
 
   const RECT vp = GetBrowserViewportRect();
   const int w = std::max<int>(1, vp.right - vp.left);
@@ -194,7 +240,7 @@ void MainWindow::SelectTab(int index) {
 void MainWindow::CloseTab(int index) {
   if (index < 0 || index >= static_cast<int>(tabs_.size())) return;
 
-  if (!tabs_[index].url.empty()) {
+  if (!tabs_[index].url.empty() && tabs_[index].url.rfind(L"zerg://", 0) != 0) {
     closed_urls_.push_back(tabs_[index].url);
     if (closed_urls_.size() > 25) closed_urls_.pop_front();
   }
@@ -206,6 +252,7 @@ void MainWindow::CloseTab(int index) {
 
   auto browser = tabs_[index].browser;
   if (browser) {
+    tabs_[index].is_sleeping = false;
     browser->GetHost()->CloseBrowser(true);
   } else {
     tabs_.erase(tabs_.begin() + index);
@@ -223,18 +270,78 @@ void MainWindow::ReopenLastClosedTab() {
   CreateTab(url, true);
 }
 
+void MainWindow::SaveSession() const {
+  const auto path = util::GetUserDataDir() / L"session.tsv";
+  std::ofstream out(path, std::ios::trunc);
+  if (!out) return;
+  out << active_tab_index_ << "\n";
+  for (const auto& t : tabs_) {
+    if (!t.url.empty()) {
+      out << util::SanitizeTsvField(util::WideToUtf8(t.url)) << "\n";
+    }
+  }
+}
+
+bool MainWindow::RestoreSession() {
+  const auto path = util::GetUserDataDir() / L"session.tsv";
+  std::ifstream in(path);
+  if (!in) return false;
+  std::string line;
+  if (!std::getline(in, line)) return false;
+  const int saved_active = atoi(line.c_str());
+
+  std::vector<std::wstring> urls;
+  while (std::getline(in, line)) {
+    if (!line.empty()) urls.push_back(util::Utf8ToWide(line));
+  }
+  if (urls.empty()) return false;
+
+  for (size_t i = 0; i < urls.size(); ++i) {
+    CreateTab(urls[i], static_cast<int>(i) == saved_active);
+  }
+  if (saved_active >= 0 && saved_active < static_cast<int>(tabs_.size())) {
+    SelectTab(saved_active);
+  }
+  return true;
+}
+
+void MainWindow::CheckIdleTabsForSleep() {
+  const int mins = SettingsStore::Instance().Get().sleep_minutes;
+  if (mins <= 0) return;
+  const ULONGLONG threshold = static_cast<ULONGLONG>(mins) * 60000ULL;
+  const ULONGLONG now = GetTickCount64();
+
+  for (int i = 0; i < static_cast<int>(tabs_.size()); ++i) {
+    if (i == active_tab_index_) continue;
+    auto& t = tabs_[i];
+    if (t.is_sleeping || !t.browser) continue;
+    if (t.url.rfind(L"zerg://", 0) == 0) continue;
+    if (now - t.last_active_tick >= threshold) {
+      t.is_sleeping = true;
+      t.browser->GetHost()->CloseBrowser(true);
+    }
+  }
+}
+
 void MainWindow::ToggleBrowserFullscreen() {
+  if (IsFullscreen()) {
+    ExitAllFullscreen();
+  } else {
+    browser_fullscreen_ = true;
+    ApplyFullscreenTransition(true);
+  }
+}
+
+void MainWindow::ExitAllFullscreen() {
   if (html_fullscreen_) {
     if (auto* tab = ActiveTab(); tab && tab->browser) {
       tab->browser->GetMainFrame()->ExecuteJavaScript(
           "if (document.fullscreenElement) document.exitFullscreen();", "", 0);
     }
-    html_fullscreen_ = false;
-    browser_fullscreen_ = false;
-  } else {
-    browser_fullscreen_ = !browser_fullscreen_;
   }
-  ApplyFullscreenTransition(IsFullscreen());
+  html_fullscreen_ = false;
+  browser_fullscreen_ = false;
+  ApplyFullscreenTransition(false);
 }
 
 void MainWindow::SetHtmlFullscreen(bool enable) {
@@ -260,6 +367,7 @@ void MainWindow::ApplyFullscreenTransition(bool enter) {
     GetMonitorInfoW(mon, &mi);
 
     if (address_edit_) ShowWindow(address_edit_, SW_HIDE);
+    if (find_edit_) ShowWindow(find_edit_, SW_HIDE);
 
     SetWindowLongPtrW(hwnd_, GWL_STYLE,
                       (saved_style_ & ~(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP);
@@ -281,11 +389,44 @@ void MainWindow::ApplyFullscreenTransition(bool enter) {
   InvalidateChrome();
 }
 
+void MainWindow::ToggleFindBar(bool show) {
+  find_visible_ = show;
+  if (!find_edit_) return;
+  if (show) {
+    LayoutChildren();
+    ShowWindow(find_edit_, SW_SHOW);
+    SetWindowPos(find_edit_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    SetFocus(find_edit_);
+    SendMessageW(find_edit_, EM_SETSEL, 0, -1);
+  } else {
+    ShowWindow(find_edit_, SW_HIDE);
+    if (auto* t = ActiveTab(); t && t->browser) {
+      t->browser->GetHost()->StopFinding(true);
+      SetFocus(t->browser->GetHost()->GetWindowHandle());
+    }
+  }
+}
+
+void MainWindow::RunFind(bool forward, bool find_next) {
+  if (!find_edit_) return;
+  const int len = GetWindowTextLengthW(find_edit_);
+  std::wstring query(static_cast<size_t>(len), wchar_t{0});
+  if (len > 0) GetWindowTextW(find_edit_, query.data(), len + 1);
+  if (auto* t = ActiveTab(); t && t->browser) {
+    if (query.empty()) {
+      t->browser->GetHost()->StopFinding(true);
+    } else {
+      t->browser->GetHost()->Find(query, forward, false, find_next);
+    }
+  }
+}
+
 RECT MainWindow::GetBrowserViewportRect() const {
   RECT rc{};
   GetClientRect(hwnd_, &rc);
-  const int chrome_px = static_cast<int>(
-      std::round(renderer_.GetChromeHeightDip(IsFullscreen()) * DpiScale()));
+  const bool show_bm = SettingsStore::Instance().Get().show_bookmarks_bar;
+  const int chrome_px = static_cast<int>(std::round(
+      renderer_.GetChromeHeightDip(IsFullscreen(), show_bm) * DpiScale()));
   rc.top = std::min<LONG>(rc.bottom, chrome_px);
   return rc;
 }
@@ -310,15 +451,23 @@ void MainWindow::LayoutChildren() {
     }
   }
 
+  const RECT vp = GetBrowserViewportRect();
   if (auto* tab = ActiveTab(); tab && tab->browser) {
     HWND bh = tab->browser->GetHost()->GetWindowHandle();
     if (bh) {
-      const RECT vp = GetBrowserViewportRect();
       SetWindowPos(bh, nullptr, vp.left, vp.top,
                    std::max<LONG>(1, vp.right - vp.left),
                    std::max<LONG>(1, vp.bottom - vp.top),
                    SWP_NOZORDER | SWP_NOACTIVATE);
     }
+  }
+
+  if (find_edit_ && find_visible_ && !fs) {
+    const int fw = static_cast<int>(std::round(240.0f * DpiScale()));
+    const int fh = static_cast<int>(std::round(28.0f * DpiScale()));
+    const int pad = static_cast<int>(std::round(16.0f * DpiScale()));
+    SetWindowPos(find_edit_, HWND_TOP, vp.right - fw - pad, vp.top + pad, fw,
+                 fh, SWP_SHOWWINDOW | SWP_NOACTIVATE);
   }
 }
 
@@ -347,17 +496,32 @@ ChromeState MainWindow::BuildChromeState() const {
   ChromeState st;
   st.is_maximized = IsZoomed(hwnd_) != FALSE;
   st.is_fullscreen = IsFullscreen();
+  st.show_bookmarks_bar = SettingsStore::Instance().Get().show_bookmarks_bar;
   st.address_focused = address_focused_;
+  st.has_active_downloads = DownloadManager::Instance().HasActiveDownloads();
+  st.has_update_available = AutoUpdater::Instance().HasUpdateAvailable();
   st.hover = hover_;
+
   st.tabs.reserve(tabs_.size());
   for (int i = 0; i < static_cast<int>(tabs_.size()); ++i) {
     st.tabs.push_back(TabVisual{tabs_[i].id, tabs_[i].title,
-                                tabs_[i].is_loading, i == active_tab_index_});
+                                tabs_[i].is_loading, i == active_tab_index_,
+                                tabs_[i].is_sleeping});
   }
+
+  const auto bms = BookmarkStore::Instance().List();
+  st.bookmarks.reserve(bms.size());
+  for (const auto& b : bms) {
+    st.bookmarks.push_back(BookmarkVisual{b.id, util::Utf8ToWide(b.title),
+                                          util::Utf8ToWide(b.url)});
+  }
+
   if (const auto* active = ActiveTab()) {
     st.can_go_back = active->can_go_back;
     st.can_go_forward = active->can_go_forward;
     st.active_is_loading = active->is_loading;
+    st.active_is_bookmarked =
+        BookmarkStore::Instance().IsBookmarked(util::WideToUtf8(active->url));
   }
   return st;
 }
@@ -366,8 +530,9 @@ void MainWindow::InvalidateChrome() {
   if (!hwnd_ || IsFullscreen()) return;
   RECT rc{};
   GetClientRect(hwnd_, &rc);
-  rc.bottom = static_cast<LONG>(
-      std::ceil(theme::kTotalChromeHeightDip * DpiScale()));
+  const bool show_bm = SettingsStore::Instance().Get().show_bookmarks_bar;
+  rc.bottom = static_cast<LONG>(std::ceil(
+      renderer_.GetChromeHeightDip(false, show_bm) * DpiScale()));
   InvalidateRect(hwnd_, &rc, FALSE);
 }
 
@@ -410,6 +575,14 @@ void MainWindow::OnBrowserCreated(int tab_id, CefRefPtr<CefBrowser> browser) {
 void MainWindow::OnBrowserClosed(int tab_id, CefRefPtr<CefBrowser> browser) {
   const int idx = FindTabIndexById(tab_id);
   if (idx >= 0) {
+    if (tabs_[idx].is_sleeping && !is_closing_) {
+      // Tab was intentionally put to sleep: keep its slot & URL, drop browser host.
+      if (tabs_[idx].client) tabs_[idx].client->DetachDelegate();
+      tabs_[idx].client = nullptr;
+      tabs_[idx].browser = nullptr;
+      InvalidateChrome();
+      return;
+    }
     if (tabs_[idx].client) tabs_[idx].client->DetachDelegate();
     tabs_.erase(tabs_.begin() + idx);
     if (active_tab_index_ >= static_cast<int>(tabs_.size())) {
@@ -435,6 +608,8 @@ void MainWindow::OnTitleChanged(int tab_id, const std::wstring& title) {
   const int idx = FindTabIndexById(tab_id);
   if (idx < 0) return;
   tabs_[idx].title = title;
+  HistoryStore::Instance().Record(util::WideToUtf8(tabs_[idx].url),
+                                  util::WideToUtf8(title));
   if (idx == active_tab_index_) {
     SetWindowTextW(hwnd_, (title + L" - " + ZERG_APP_NAME).c_str());
   }
@@ -445,8 +620,11 @@ void MainWindow::OnAddressChanged(int tab_id, const std::wstring& url) {
   const int idx = FindTabIndexById(tab_id);
   if (idx < 0) return;
   tabs_[idx].url = url;
+  HistoryStore::Instance().Record(util::WideToUtf8(url),
+                                  util::WideToUtf8(tabs_[idx].title));
   if (idx == active_tab_index_) {
     SyncAddressBarText();
+    InvalidateChrome();
   }
 }
 
@@ -474,10 +652,14 @@ void MainWindow::OnOpenUrlInNewTab(const std::wstring& url, bool foreground) {
   CreateTab(url, foreground);
 }
 
+void MainWindow::OnDownloadActivity() {
+  InvalidateChrome();
+}
+
 bool MainWindow::OnShortcutTriggered(ShortcutCommand cmd) {
   switch (cmd) {
     case ShortcutCommand::NewTab:
-      CreateTab(kDefaultHomeUrl, true);
+      CreateTab(util::Utf8ToWide(SettingsStore::Instance().Get().homepage), true);
       if (address_edit_) {
         SetFocus(address_edit_);
         SendMessageW(address_edit_, EM_SETSEL, 0, -1);
@@ -499,16 +681,18 @@ bool MainWindow::OnShortcutTriggered(ShortcutCommand cmd) {
       if (auto* t = ActiveTab(); t && t->browser) t->browser->Reload();
       return true;
     case ShortcutCommand::HardReload:
-      if (auto* t = ActiveTab(); t && t->browser) {
-        t->browser->ReloadIgnoreCache();
-      }
+      if (auto* t = ActiveTab(); t && t->browser) t->browser->ReloadIgnoreCache();
       return true;
     case ShortcutCommand::ToggleFullscreen:
       ToggleBrowserFullscreen();
       return true;
     case ShortcutCommand::ExitFullscreen:
-      if (browser_fullscreen_ && !html_fullscreen_) {
-        ToggleBrowserFullscreen();
+      if (find_visible_) {
+        ToggleFindBar(false);
+        return true;
+      }
+      if (IsFullscreen()) {
+        ExitAllFullscreen();
         return true;
       }
       return false;
@@ -533,6 +717,64 @@ bool MainWindow::OnShortcutTriggered(ShortcutCommand cmd) {
                   static_cast<int>(tabs_.size()));
       }
       return true;
+    case ShortcutCommand::OpenHistory:
+      OpenOrFocusInternalTab(L"zerg://history");
+      return true;
+    case ShortcutCommand::OpenDownloads:
+      OpenOrFocusInternalTab(L"zerg://downloads");
+      return true;
+    case ShortcutCommand::OpenSettings:
+      OpenOrFocusInternalTab(L"zerg://settings");
+      return true;
+    case ShortcutCommand::OpenBookmarks:
+      OpenOrFocusInternalTab(L"zerg://bookmarks");
+      return true;
+    case ShortcutCommand::OpenUpdates:
+      OpenOrFocusInternalTab(L"zerg://updates");
+      return true;
+    case ShortcutCommand::ToggleBookmark:
+      if (auto* t = ActiveTab()) {
+        BookmarkStore::Instance().Toggle(util::WideToUtf8(t->url),
+                                         util::WideToUtf8(t->title));
+        InvalidateChrome();
+      }
+      return true;
+    case ShortcutCommand::ToggleBookmarksBar: {
+      auto s = SettingsStore::Instance().Get();
+      s.show_bookmarks_bar = !s.show_bookmarks_bar;
+      SettingsStore::Instance().Update(s);
+      LayoutChildren();
+      InvalidateChrome();
+      return true;
+    }
+    case ShortcutCommand::ToggleFindBar:
+      ToggleFindBar(!find_visible_);
+      return true;
+    case ShortcutCommand::ZoomIn:
+      if (auto* t = ActiveTab(); t && t->browser) {
+        auto h = t->browser->GetHost();
+        h->SetZoomLevel(std::min(5.0, h->GetZoomLevel() + 0.5));
+      }
+      return true;
+    case ShortcutCommand::ZoomOut:
+      if (auto* t = ActiveTab(); t && t->browser) {
+        auto h = t->browser->GetHost();
+        h->SetZoomLevel(std::max(-5.0, h->GetZoomLevel() - 0.5));
+      }
+      return true;
+    case ShortcutCommand::ZoomReset:
+      if (auto* t = ActiveTab(); t && t->browser) {
+        t->browser->GetHost()->SetZoomLevel(0.0);
+      }
+      return true;
+    case ShortcutCommand::OpenDevTools:
+      if (auto* t = ActiveTab(); t && t->browser) {
+        CefWindowInfo wi;
+        wi.SetAsPopup(hwnd_, L"Zerg DevTools");
+        CefBrowserSettings bs;
+        t->browser->GetHost()->ShowDevTools(wi, nullptr, bs, CefPoint());
+      }
+      return true;
     default: {
       const int idx =
           static_cast<int>(cmd) - static_cast<int>(ShortcutCommand::SelectTab1);
@@ -546,10 +788,7 @@ bool MainWindow::OnShortcutTriggered(ShortcutCommand cmd) {
   }
 }
 
-LRESULT CALLBACK MainWindow::WndProc(HWND hwnd,
-                                     UINT msg,
-                                     WPARAM wp,
-                                     LPARAM lp) {
+LRESULT CALLBACK MainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
   MainWindow* self = nullptr;
   if (msg == WM_NCCREATE) {
     auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
@@ -570,20 +809,24 @@ LRESULT CALLBACK MainWindow::AddressEditProc(HWND hwnd,
                                              UINT_PTR /*subclass_id*/,
                                              DWORD_PTR ref_data) {
   auto* self = reinterpret_cast<MainWindow*>(ref_data);
-  if (msg == WM_KEYDOWN && wp == VK_RETURN) {
-    self->NavigateFromAddressBar();
-    return 0;
-  }
-  if (msg == WM_CHAR && wp == VK_RETURN) {
-    return 0;
-  }
-  if (msg == WM_KEYDOWN && wp == VK_ESCAPE) {
-    if (auto* t = self->ActiveTab(); t && t->browser) {
-      self->SyncAddressBarText();
-      SetFocus(t->browser->GetHost()->GetWindowHandle());
+  if (msg == WM_KEYDOWN) {
+    if (wp == VK_RETURN) {
+      self->NavigateFromAddressBar();
+      return 0;
     }
-    return 0;
+    if (wp == VK_ESCAPE) {
+      if (auto* t = self->ActiveTab(); t && t->browser) {
+        self->SyncAddressBarText();
+        SetFocus(t->browser->GetHost()->GetWindowHandle());
+      }
+      return 0;
+    }
+    if (wp == VK_F11) {
+      self->ToggleBrowserFullscreen();
+      return 0;
+    }
   }
+  if (msg == WM_CHAR && wp == VK_RETURN) return 0;
   if (msg == WM_SETFOCUS) {
     self->address_focused_ = true;
     self->InvalidateChrome();
@@ -595,8 +838,58 @@ LRESULT CALLBACK MainWindow::AddressEditProc(HWND hwnd,
   return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
+LRESULT CALLBACK MainWindow::FindEditProc(HWND hwnd,
+                                          UINT msg,
+                                          WPARAM wp,
+                                          LPARAM lp,
+                                          UINT_PTR /*subclass_id*/,
+                                          DWORD_PTR ref_data) {
+  auto* self = reinterpret_cast<MainWindow*>(ref_data);
+  if (msg == WM_KEYDOWN) {
+    if (wp == VK_RETURN) {
+      const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+      self->RunFind(!shift, true);
+      return 0;
+    }
+    if (wp == VK_ESCAPE) {
+      self->ToggleFindBar(false);
+      return 0;
+    }
+  }
+  if (msg == WM_CHAR && wp == VK_RETURN) return 0;
+  const LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+  if (msg == WM_CHAR || msg == WM_PASTE || (msg == WM_KEYDOWN && wp == VK_BACK)) {
+    self->RunFind(true, false);
+  }
+  return res;
+}
+
 LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
   switch (msg) {
+    case kWmAppRefreshUi:
+      LayoutChildren();
+      InvalidateChrome();
+      return 0;
+
+    case kWmAppQuitForUpdate:
+      PostMessageW(hwnd_, WM_CLOSE, 0, 0);
+      return 0;
+
+    case WM_TIMER:
+      if (wp == kSleepTimerId) CheckIdleTabsForSleep();
+      return 0;
+
+    case WM_KEYDOWN:
+      if (wp == VK_F11) {
+        ToggleBrowserFullscreen();
+        return 0;
+      }
+      if (wp == VK_ESCAPE && IsFullscreen()) {
+        ExitAllFullscreen();
+        return 0;
+      }
+      break;
+
     case WM_NCCALCSIZE: {
       if (wp == TRUE && !IsFullscreen()) {
         auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp);
@@ -646,9 +939,7 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
 
     case WM_SIZE: {
       if (wp != SIZE_MINIMIZED) {
-        const UINT w = LOWORD(lp);
-        const UINT h = HIWORD(lp);
-        renderer_.Resize(w, h, dpi_);
+        renderer_.Resize(LOWORD(lp), HIWORD(lp), dpi_);
         LayoutChildren();
         InvalidateChrome();
       }
@@ -662,7 +953,7 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
                    suggested->right - suggested->left,
                    suggested->bottom - suggested->top,
                    SWP_NOZORDER | SWP_NOACTIVATE);
-      UpdateAddressFont();
+      UpdateEditFonts();
       RECT rc{};
       GetClientRect(hwnd_, &rc);
       renderer_.Resize(static_cast<UINT>(rc.right - rc.left),
@@ -687,7 +978,7 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
       auto hdc = reinterpret_cast<HDC>(wp);
       SetTextColor(hdc, theme::kEditTextRef);
       SetBkColor(hdc, theme::kEditBgRef);
-      return reinterpret_cast<LRESULT>(address_bg_brush_);
+      return reinterpret_cast<LRESULT>(edit_bg_brush_);
     }
 
     case WM_MOUSEMOVE: {
@@ -699,7 +990,7 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
       const float x = GET_X_LPARAM(lp) / DpiScale();
       const float y = GET_Y_LPARAM(lp) / DpiScale();
       const auto hit = renderer_.HitTest(x, y, BuildChromeState());
-      if (hit.zone != hover_.zone || hit.tab_index != hover_.tab_index) {
+      if (hit.zone != hover_.zone || hit.index != hover_.index) {
         hover_ = hit;
         InvalidateChrome();
       }
@@ -719,10 +1010,10 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
       const auto hit = renderer_.HitTest(x, y, BuildChromeState());
       switch (hit.zone) {
         case ChromeHitZone::Tab:
-          SelectTab(hit.tab_index);
+          SelectTab(hit.index);
           break;
         case ChromeHitZone::TabClose:
-          CloseTab(hit.tab_index);
+          CloseTab(hit.index);
           break;
         case ChromeHitZone::NewTab:
           OnShortcutTriggered(ShortcutCommand::NewTab);
@@ -744,12 +1035,24 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
           break;
         case ChromeHitZone::BtnReload:
           if (auto* t = ActiveTab(); t && t->browser) {
-            if (t->is_loading) {
-              t->browser->StopLoad();
-            } else {
-              t->browser->Reload();
-            }
+            if (t->is_loading) t->browser->StopLoad();
+            else t->browser->Reload();
           }
+          break;
+        case ChromeHitZone::BtnBookmark:
+          OnShortcutTriggered(ShortcutCommand::ToggleBookmark);
+          break;
+        case ChromeHitZone::BtnDownloads:
+          OpenOrFocusInternalTab(L"zerg://downloads");
+          break;
+        case ChromeHitZone::BtnHistory:
+          OpenOrFocusInternalTab(L"zerg://history");
+          break;
+        case ChromeHitZone::BtnUpdates:
+          OpenOrFocusInternalTab(L"zerg://updates");
+          break;
+        case ChromeHitZone::BtnSettings:
+          OpenOrFocusInternalTab(L"zerg://settings");
           break;
         case ChromeHitZone::BtnFullscreen:
           ToggleBrowserFullscreen();
@@ -757,6 +1060,18 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
         case ChromeHitZone::AddressBar:
           OnShortcutTriggered(ShortcutCommand::FocusAddressBar);
           break;
+        case ChromeHitZone::BookmarkItem: {
+          const auto bms = BookmarkStore::Instance().List();
+          if (hit.index >= 0 && hit.index < static_cast<int>(bms.size())) {
+            const std::wstring url = util::Utf8ToWide(bms[hit.index].url);
+            if (auto* t = ActiveTab(); t && t->browser) {
+              t->browser->GetMainFrame()->LoadURL(url);
+            } else {
+              CreateTab(url, true);
+            }
+          }
+          break;
+        }
         default:
           break;
       }
@@ -769,18 +1084,39 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
       const auto hit = renderer_.HitTest(x, y, BuildChromeState());
       if (hit.zone == ChromeHitZone::Tab ||
           hit.zone == ChromeHitZone::TabClose) {
-        CloseTab(hit.tab_index);
+        CloseTab(hit.index);
+      } else if (hit.zone == ChromeHitZone::BookmarkItem) {
+        const auto bms = BookmarkStore::Instance().List();
+        if (hit.index >= 0 && hit.index < static_cast<int>(bms.size())) {
+          CreateTab(util::Utf8ToWide(bms[hit.index].url), false);
+        }
+      }
+      return 0;
+    }
+
+    case WM_RBUTTONUP: {
+      const float x = GET_X_LPARAM(lp) / DpiScale();
+      const float y = GET_Y_LPARAM(lp) / DpiScale();
+      const auto hit = renderer_.HitTest(x, y, BuildChromeState());
+      if (hit.zone == ChromeHitZone::BookmarkItem) {
+        const auto bms = BookmarkStore::Instance().List();
+        if (hit.index >= 0 && hit.index < static_cast<int>(bms.size())) {
+          BookmarkStore::Instance().RemoveById(bms[hit.index].id);
+          InvalidateChrome();
+        }
       }
       return 0;
     }
 
     case WM_CLOSE: {
-      if (!is_closing_ && !tabs_.empty()) {
+      if (!is_closing_) {
+        SaveSession();
         is_closing_ = true;
         bool any_live = false;
         for (auto& tab : tabs_) {
           if (tab.browser) {
             any_live = true;
+            tab.is_sleeping = false;
             tab.browser->GetHost()->CloseBrowser(true);
           }
         }
@@ -791,6 +1127,7 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
     }
 
     case WM_DESTROY: {
+      KillTimer(hwnd_, kSleepTimerId);
       CefQuitMessageLoop();
       return 0;
     }

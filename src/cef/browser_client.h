@@ -4,6 +4,7 @@
 
 #include "include/cef_client.h"
 #include "include/cef_display_handler.h"
+#include "include/cef_download_handler.h"
 #include "include/cef_keyboard_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
@@ -24,6 +25,18 @@ enum class ShortcutCommand : int {
   Forward,
   NextTab,
   PrevTab,
+  OpenHistory,
+  OpenDownloads,
+  OpenSettings,
+  OpenBookmarks,
+  OpenUpdates,
+  ToggleBookmark,
+  ToggleBookmarksBar,
+  ToggleFindBar,
+  ZoomIn,
+  ZoomOut,
+  ZoomReset,
+  OpenDevTools,
   SelectTab1,
   SelectTab2,
   SelectTab3,
@@ -49,6 +62,7 @@ class BrowserClientDelegate {
                                      bool can_go_forward) = 0;
   virtual void OnHtmlFullscreenChanged(int tab_id, bool fullscreen) = 0;
   virtual void OnOpenUrlInNewTab(const std::wstring& url, bool foreground) = 0;
+  virtual void OnDownloadActivity() = 0;
   virtual bool OnShortcutTriggered(ShortcutCommand cmd) = 0;
 };
 
@@ -57,6 +71,7 @@ class BrowserClient final : public CefClient,
                             public CefDisplayHandler,
                             public CefLoadHandler,
                             public CefKeyboardHandler,
+                            public CefDownloadHandler,
                             public CefRequestHandler {
  public:
   BrowserClient(int tab_id, BrowserClientDelegate* delegate);
@@ -69,6 +84,7 @@ class BrowserClient final : public CefClient,
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
   CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
+  CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
   // CefLifeSpanHandler
@@ -110,7 +126,16 @@ class BrowserClient final : public CefClient,
                      CefEventHandle os_event,
                      bool* is_keyboard_shortcut) override;
 
-  // CefRequestHandler (network-level adblocker hook point for v0.2)
+  // CefDownloadHandler
+  bool OnBeforeDownload(CefRefPtr<CefBrowser> browser,
+                        CefRefPtr<CefDownloadItem> download_item,
+                        const CefString& suggested_name,
+                        CefRefPtr<CefBeforeDownloadCallback> callback) override;
+  void OnDownloadUpdated(CefRefPtr<CefBrowser> browser,
+                         CefRefPtr<CefDownloadItem> download_item,
+                         CefRefPtr<CefDownloadItemCallback> callback) override;
+
+  // CefRequestHandler
   CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
       CefRefPtr<CefBrowser> browser,
       CefRefPtr<CefFrame> frame,

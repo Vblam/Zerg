@@ -32,11 +32,13 @@ class MainWindow final : public BrowserClientDelegate {
   HWND hwnd() const { return hwnd_; }
 
   void CreateTab(const std::wstring& url, bool foreground = true);
+  void OpenOrFocusInternalTab(const std::wstring& zerg_url);
   void CloseTab(int index);
   void SelectTab(int index);
   void ReopenLastClosedTab();
 
   void ToggleBrowserFullscreen();
+  void ExitAllFullscreen();
   void SetHtmlFullscreen(bool enable);
 
   // BrowserClientDelegate
@@ -50,6 +52,7 @@ class MainWindow final : public BrowserClientDelegate {
                              bool can_go_forward) override;
   void OnHtmlFullscreenChanged(int tab_id, bool fullscreen) override;
   void OnOpenUrlInNewTab(const std::wstring& url, bool foreground) override;
+  void OnDownloadActivity() override;
   bool OnShortcutTriggered(ShortcutCommand cmd) override;
 
  private:
@@ -60,15 +63,28 @@ class MainWindow final : public BrowserClientDelegate {
                                           LPARAM lp,
                                           UINT_PTR subclass_id,
                                           DWORD_PTR ref_data);
+  static LRESULT CALLBACK FindEditProc(HWND hwnd,
+                                       UINT msg,
+                                       WPARAM wp,
+                                       LPARAM lp,
+                                       UINT_PTR subclass_id,
+                                       DWORD_PTR ref_data);
 
   LRESULT HandleMessage(UINT msg, WPARAM wp, LPARAM lp);
-  void CreateAddressBar();
-  void UpdateAddressFont();
+  void CreateEditControls();
+  void UpdateEditFonts();
   void LayoutChildren();
   void SyncAddressBarText();
   void NavigateFromAddressBar();
+  void ToggleFindBar(bool show);
+  void RunFind(bool forward, bool find_next);
   void ApplyFullscreenTransition(bool enter);
   bool IsFullscreen() const { return browser_fullscreen_ || html_fullscreen_; }
+
+  void SaveSession() const;
+  bool RestoreSession();
+  void CheckIdleTabsForSleep();
+  void SpawnBrowserForTab(int index);
 
   ChromeState BuildChromeState() const;
   void InvalidateChrome();
@@ -81,14 +97,16 @@ class MainWindow final : public BrowserClientDelegate {
   HINSTANCE instance_ = nullptr;
   HWND hwnd_ = nullptr;
   HWND address_edit_ = nullptr;
-  HFONT address_font_ = nullptr;
-  HBRUSH address_bg_brush_ = nullptr;
+  HWND find_edit_ = nullptr;
+  HFONT ui_font_ = nullptr;
+  HBRUSH edit_bg_brush_ = nullptr;
   float dpi_ = 96.0f;
 
   ChromeRenderer renderer_;
   ChromeHitResult hover_{};
   bool tracking_mouse_ = false;
   bool address_focused_ = false;
+  bool find_visible_ = false;
 
   bool browser_fullscreen_ = false;
   bool html_fullscreen_ = false;

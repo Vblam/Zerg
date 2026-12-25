@@ -1,32 +1,12 @@
 #include <windows.h>
-#include <shlobj.h>
 
-#include <filesystem>
 #include <string>
 
 #include "app/browser_app.h"
+#include "core/paths.h"
 #include "include/cef_app.h"
 #include "ui/main_window.h"
 #include "version.h"
-
-namespace {
-
-std::wstring GetUserDataDir() {
-  PWSTR local_app_data = nullptr;
-  std::filesystem::path dir;
-  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr,
-                                     &local_app_data))) {
-    dir = std::filesystem::path(local_app_data) / ZERG_APP_NAME / L"UserData";
-    CoTaskMemFree(local_app_data);
-  } else {
-    dir = std::filesystem::temp_directory_path() / ZERG_APP_NAME / L"UserData";
-  }
-  std::error_code ec;
-  std::filesystem::create_directories(dir, ec);
-  return dir.wstring();
-}
-
-}  // namespace
 
 int APIENTRY wWinMain(HINSTANCE hInstance,
                       HINSTANCE /*hPrevInstance*/,
@@ -48,7 +28,7 @@ int APIENTRY wWinMain(HINSTANCE hInstance,
   settings.background_color = CefColorSetARGB(255, 9, 9, 11);
   settings.log_severity = LOGSEVERITY_WARNING;
 
-  const std::wstring user_data = GetUserDataDir();
+  const std::wstring user_data = zerg::util::GetUserDataDir().wstring();
   CefString(&settings.root_cache_path).FromWString(user_data);
   CefString(&settings.cache_path).FromWString(user_data);
 

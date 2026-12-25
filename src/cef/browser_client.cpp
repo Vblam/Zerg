@@ -1,6 +1,11 @@
 #include "cef/browser_client.h"
 
 #include <windows.h>
+
+#include <filesystem>
+
+#include "core/downloads.h"
+#include "core/paths.h"
 #include "include/wrapper/cef_helpers.h"
 
 namespace zerg {
@@ -116,6 +121,9 @@ bool BrowserClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   if (vk == VK_F11 && !ctrl && !alt) {
     return trigger(ShortcutCommand::ToggleFullscreen);
   }
+  if (vk == VK_F12 && !ctrl && !alt) {
+    return trigger(ShortcutCommand::OpenDevTools);
+  }
   if (vk == VK_ESCAPE && !ctrl && !alt && !shift) {
     return trigger(ShortcutCommand::ExitFullscreen);
   }
@@ -134,16 +142,29 @@ bool BrowserClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
       return trigger(shift ? ShortcutCommand::ReopenClosedTab
                            : ShortcutCommand::NewTab);
     }
-    if (vk == 'W' && !shift) return trigger(ShortcutCommand::CloseTab);
-    if (vk == 'L' && !shift) return trigger(ShortcutCommand::FocusAddressBar);
+    if ((vk == 'W' || vk == VK_F4) && !shift) return trigger(ShortcutCommand::CloseTab);
+    if ((vk == 'L' || vk == 'K') && !shift) return trigger(ShortcutCommand::FocusAddressBar);
     if (vk == 'R') {
       return trigger(shift ? ShortcutCommand::HardReload
                            : ShortcutCommand::Reload);
     }
+    if (vk == 'H' && !shift) return trigger(ShortcutCommand::OpenHistory);
+    if (vk == 'J' && !shift) return trigger(ShortcutCommand::OpenDownloads);
+    if (vk == 'D' && !shift) return trigger(ShortcutCommand::ToggleBookmark);
+    if (vk == 'F' && !shift) return trigger(ShortcutCommand::ToggleFindBar);
+    if (vk == 'B' && shift) return trigger(ShortcutCommand::ToggleBookmarksBar);
+    if (vk == 'O' && shift) return trigger(ShortcutCommand::OpenBookmarks);
+    if (vk == 'I' && shift) return trigger(ShortcutCommand::OpenDevTools);
+    if (vk == VK_OEM_COMMA && !shift) return trigger(ShortcutCommand::OpenSettings);
+    if (vk == VK_OEM_PLUS || vk == VK_ADD) return trigger(ShortcutCommand::ZoomIn);
+    if (vk == VK_OEM_MINUS || vk == VK_SUBTRACT) return trigger(ShortcutCommand::ZoomOut);
+    if ((vk == '0' || vk == VK_NUMPAD0) && !shift) return trigger(ShortcutCommand::ZoomReset);
     if (vk == VK_TAB) {
       return trigger(shift ? ShortcutCommand::PrevTab
                            : ShortcutCommand::NextTab);
     }
+    if (vk == VK_NEXT && !shift) return trigger(ShortcutCommand::NextTab);
+    if (vk == VK_PRIOR && !shift) return trigger(ShortcutCommand::PrevTab);
     if (!shift && vk >= '1' && vk <= '9') {
       const auto idx = static_cast<int>(ShortcutCommand::SelectTab1) + (vk - '1');
       return trigger(static_cast<ShortcutCommand>(idx));
@@ -151,6 +172,28 @@ bool BrowserClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   }
 
   return false;
+}
+
+bool BrowserClient::OnBeforeDownload(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefDownloadItem> download_item,
+    const CefString& suggested_name,
+    CefRefPtr<CefBeforeDownloadCallback> callback) {
+  CEF_REQUIRE_UI_THREAD();
+  const auto target = util::GetDownloadsDir() / suggested_name.ToWString();
+  callback->Continue(target.wstring(), false);
+  DownloadManager::Instance().Update(download_item, nullptr);
+  if (delegate_) delegate_->OnDownloadActivity();
+  return true;
+}
+
+void BrowserClient::OnDownloadUpdated(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefDownloadItem> download_item,
+    CefRefPtr<CefDownloadItemCallback> callback) {
+  CEF_REQUIRE_UI_THREAD();
+  DownloadManager::Instance().Update(download_item, callback);
+  if (delegate_) delegate_->OnDownloadActivity();
 }
 
 CefRefPtr<CefResourceRequestHandler> BrowserClient::GetResourceRequestHandler(

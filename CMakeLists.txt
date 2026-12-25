@@ -11,11 +11,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Match CEF's default static MSVC runtime (/MT) so Zerg.exe has zero VCRedist dependency.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
-# Stage all runtime binaries cleanly in build/bin/
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 foreach(CFG Release Debug RelWithDebInfo MinSizeRel)
   string(TOUPPER "${CFG}" CFG_UPPER)
@@ -26,7 +24,7 @@ set(CEF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/cef" CACHE PATH "Path to CEF binary di
 set(CEF_WRAPPER_LIB "" CACHE FILEPATH "Optional prebuilt libcef_dll_wrapper.lib for fast CI builds")
 
 if(NOT EXISTS "${CEF_ROOT}/include/cef_app.h")
-  message(FATAL_ERROR "CEF_ROOT (${CEF_ROOT}) does not contain include/cef_app.h. Download the CEF Windows 64-bit minimal distribution.")
+  message(FATAL_ERROR "CEF_ROOT (${CEF_ROOT}) does not contain include/cef_app.h.")
 endif()
 
 configure_file(
@@ -52,8 +50,21 @@ set(ZERG_SOURCES
   src/main.cpp
   src/app/browser_app.h
   src/app/browser_app.cpp
+  src/core/paths.h
+  src/core/settings.h
+  src/core/settings.cpp
+  src/core/history.h
+  src/core/history.cpp
+  src/core/bookmarks.h
+  src/core/bookmarks.cpp
+  src/core/downloads.h
+  src/core/downloads.cpp
+  src/core/updater.h
+  src/core/updater.cpp
   src/cef/browser_client.h
   src/cef/browser_client.cpp
+  src/cef/zerg_scheme.h
+  src/cef/zerg_scheme.cpp
   src/ui/theme.h
   src/ui/chrome_renderer.h
   src/ui/chrome_renderer.cpp
@@ -115,6 +126,7 @@ target_link_libraries(Zerg PRIVATE
   ole32.lib
   user32.lib
   gdi32.lib
+  winhttp.lib
 )
 
 add_custom_command(TARGET Zerg POST_BUILD
