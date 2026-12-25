@@ -80,6 +80,7 @@ target_compile_definitions(Zerg PRIVATE
 if(MSVC)
   target_compile_options(Zerg PRIVATE
     /W4
+    /utf-8
     /permissive-
     /Zc:__cplusplus
     /MP

@@ -331,7 +331,7 @@ void MainWindow::SyncAddressBarText() {
 void MainWindow::NavigateFromAddressBar() {
   if (!address_edit_) return;
   const int len = GetWindowTextLengthW(address_edit_);
-  std::wstring text(static_cast<size_t>(len), L' ');
+  std::wstring text(static_cast<size_t>(len), wchar_t{0});
   if (len > 0) {
     GetWindowTextW(address_edit_, text.data(), len + 1);
   }

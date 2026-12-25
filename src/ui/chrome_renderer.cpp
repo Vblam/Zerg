@@ -324,7 +324,7 @@ void ChromeRenderer::DrawTabStrip(const ChromeState& state) {
       D2D1_ROUNDED_RECT cr = D2D1::RoundedRect(tab_close_rects_[i], 4.0f, 4.0f);
       rt_->FillRoundedRectangle(cr, brush_btn_hover_.Get());
     }
-    DrawGlyph(L"×", tab_close_rects_[i],
+    DrawGlyph(L"\u00D7", tab_close_rects_[i],
               close_hover ? brush_text_primary_.Get()
                           : brush_text_muted_.Get());
   }
@@ -349,10 +349,10 @@ void ChromeRenderer::DrawWindowButtons(const ChromeState& state) {
                       : brush_text_secondary_.Get());
   };
 
-  draw_btn(btn_min_rect_, ChromeHitZone::BtnMinimize, L"—", false);
+  draw_btn(btn_min_rect_, ChromeHitZone::BtnMinimize, L"\u2014", false);
   draw_btn(btn_max_rect_, ChromeHitZone::BtnMaximize,
-           state.is_maximized ? L"❐" : L"□", false);
-  draw_btn(btn_close_rect_, ChromeHitZone::BtnClose, L"✕", true);
+           state.is_maximized ? L"\u2750" : L"\u25A1", false);
+  draw_btn(btn_close_rect_, ChromeHitZone::BtnClose, L"\u2715", true);
 }
 
 void ChromeRenderer::DrawToolbar(const ChromeState& state) {
@@ -374,12 +374,12 @@ void ChromeRenderer::DrawToolbar(const ChromeState& state) {
               enabled ? brush_text_primary_.Get() : brush_text_muted_.Get());
   };
 
-  draw_nav(btn_back_rect_, ChromeHitZone::BtnBack, L"←", state.can_go_back);
-  draw_nav(btn_fwd_rect_, ChromeHitZone::BtnForward, L"→",
+  draw_nav(btn_back_rect_, ChromeHitZone::BtnBack, L"\u2190", state.can_go_back);
+  draw_nav(btn_fwd_rect_, ChromeHitZone::BtnForward, L"\u2192",
            state.can_go_forward);
   draw_nav(btn_reload_rect_, ChromeHitZone::BtnReload,
-           state.active_is_loading ? L"✕" : L"↻", true);
-  draw_nav(btn_fullscreen_rect_, ChromeHitZone::BtnFullscreen, L"⛶", true);
+           state.active_is_loading ? L"\u2715" : L"\u21BB", true);
+  draw_nav(btn_fullscreen_rect_, ChromeHitZone::BtnFullscreen, L"\u26F6", true);
 
   D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(address_pill_rect_, 14.0f, 14.0f);
   rt_->FillRoundedRectangle(pill, brush_address_pill_.Get());
