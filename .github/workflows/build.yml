@@ -14,6 +14,7 @@ env:
   # so Twitch 1080p60 / MP4 / HLS streams work natively without Error #4000.
   CEF_VERSION: "150.0.24+g62e98ba+chromium-150.0.7871.289"
   CEF_CACHE_KEY_VERSION: "v2-propcodecs"
+  LOGO_URL: "https://i.ytimg.com/vi/D7TVFDswq1M/mqdefault.jpg"
 
 jobs:
   build-windows:
@@ -28,6 +29,67 @@ jobs:
         run: |
           $v = (Get-Content -Raw VERSION).Trim()
           echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Generate Zerg multi-size icon from logo URL
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -fSL --retry 3 -o logo_src.jpg "${{ env.LOGO_URL }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Type -AssemblyName System.Drawing
+          $src = [System.Drawing.Image]::FromFile((Resolve-Path logo_src.jpg).Path)
+          $side = [Math]::Min($src.Width, $src.Height)
+          $cropX = [int](($src.Width - $side) / 2)
+          $cropY = [int](($src.Height - $side) / 2)
+          $cropRect = New-Object System.Drawing.Rectangle($cropX, $cropY, $side, $side)
+
+          $sizes = @(16, 32, 48, 256)
+          $entries = @()
+          foreach ($sz in $sizes) {
+            $bmp = New-Object System.Drawing.Bitmap($sz, $sz, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+            $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $dstRect = New-Object System.Drawing.Rectangle(0, 0, $sz, $sz)
+            $g.DrawImage($src, $dstRect, $cropRect, [System.Drawing.GraphicsUnit]::Pixel)
+            $g.Dispose()
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+            $entries += ,@($sz, $ms.ToArray())
+            $ms.Dispose()
+          }
+          $src.Dispose()
+          Remove-Item logo_src.jpg -Force
+
+          $outPath = Join-Path $PWD "resources/zerg.ico"
+          $fs = [System.IO.File]::Create($outPath)
+          $bw = New-Object System.IO.BinaryWriter($fs)
+          $bw.Write([uint16]0)
+          $bw.Write([uint16]1)
+          $bw.Write([uint16]$entries.Count)
+          $offset = 6 + 16 * $entries.Count
+          foreach ($e in $entries) {
+            $sz = [int]$e[0]
+            $bytes = [byte[]]$e[1]
+            $bw.Write([byte]($sz -band 0xFF))
+            $bw.Write([byte]($sz -band 0xFF))
+            $bw.Write([byte]0)
+            $bw.Write([byte]0)
+            $bw.Write([uint16]1)
+            $bw.Write([uint16]32)
+            $bw.Write([uint32]$bytes.Length)
+            $bw.Write([uint32]$offset)
+            $offset += $bytes.Length
+          }
+          foreach ($e in $entries) {
+            $bw.Write([byte[]]$e[1])
+          }
+          $bw.Flush()
+          $bw.Close()
+          $fs.Close()
+          Write-Host "Generated resources/zerg.ico ($((Get-Item $outPath).Length) bytes)"
 
       - name: Setup MSVC x64 environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -83,6 +145,8 @@ jobs:
           $ErrorActionPreference = "Stop"
           cmake -S cef -B cef_wrapper_build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
             -DUSE_SANDBOX=OFF `
             -DCEF_RUNTIME_LIBRARY_FLAG=/MT `
             -DCMAKE_CXX_FLAGS="/FS"

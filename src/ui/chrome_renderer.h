@@ -5,6 +5,7 @@
 #include <dwrite.h>
 #include <wrl/client.h>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,13 @@ enum class ChromeHitZone {
   BtnBack,
   BtnForward,
   BtnReload,
+  BtnCopyUrl,
   BtnBookmark,
+  BtnPip,
+  BtnForceDark,
+  BtnMultistream,
+  BtnRamPill,
+  BtnShields,
   BtnDownloads,
   BtnHistory,
   BtnUpdates,
@@ -43,6 +50,8 @@ struct TabVisual {
   bool is_loading = false;
   bool is_active = false;
   bool is_sleeping = false;
+  bool is_playing_audio = false;
+  bool is_muted = false;
 };
 
 struct BookmarkVisual {
@@ -52,6 +61,7 @@ struct BookmarkVisual {
 };
 
 struct ChromeState {
+  std::string theme_name = "juicer";
   std::vector<TabVisual> tabs;
   std::vector<BookmarkVisual> bookmarks;
   bool show_bookmarks_bar = true;
@@ -61,9 +71,13 @@ struct ChromeState {
   bool can_go_forward = false;
   bool active_is_loading = false;
   bool active_is_bookmarked = false;
+  bool active_force_dark = false;
+  bool adblock_enabled = true;
   bool has_active_downloads = false;
   bool has_update_available = false;
   bool address_focused = false;
+  uint64_t ram_mb = 0;
+  uint64_t ads_blocked = 0;
   ChromeHitResult hover;
 };
 
@@ -82,7 +96,8 @@ class ChromeRenderer {
   float GetChromeHeightDip(bool fullscreen, bool show_bookmarks_bar) const;
 
  private:
-  bool EnsureDeviceResources();
+  bool EnsureDeviceResources(const std::string& theme_name);
+  void ApplyThemeColors(const std::string& theme_name);
   void ComputeLayout(const ChromeState& state) const;
 
   void DrawTabStrip(const ChromeState& state);
@@ -97,12 +112,14 @@ class ChromeRenderer {
   float dpi_ = 96.0f;
   float width_dip_ = 0.0f;
   float height_dip_ = 0.0f;
+  std::string active_theme_;
 
   Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory_;
   Microsoft::WRL::ComPtr<IDWriteFactory> dwrite_factory_;
   Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format_tab_;
   Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format_bm_;
   Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format_icon_;
+  Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format_pill_;
 
   Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> rt_;
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_titlebar_;
@@ -115,6 +132,8 @@ class ChromeRenderer {
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_close_hover_;
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_border_;
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_accent_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_accent2_;
+  Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_shield_bg_;
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_text_primary_;
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_text_secondary_;
   Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_text_muted_;
@@ -129,7 +148,13 @@ class ChromeRenderer {
   mutable D2D1_RECT_F btn_back_rect_{};
   mutable D2D1_RECT_F btn_fwd_rect_{};
   mutable D2D1_RECT_F btn_reload_rect_{};
+  mutable D2D1_RECT_F btn_copy_url_rect_{};
   mutable D2D1_RECT_F btn_bookmark_rect_{};
+  mutable D2D1_RECT_F btn_pip_rect_{};
+  mutable D2D1_RECT_F btn_dark_rect_{};
+  mutable D2D1_RECT_F btn_multi_rect_{};
+  mutable D2D1_RECT_F btn_ram_rect_{};
+  mutable D2D1_RECT_F btn_shields_rect_{};
   mutable D2D1_RECT_F btn_downloads_rect_{};
   mutable D2D1_RECT_F btn_history_rect_{};
   mutable D2D1_RECT_F btn_updates_rect_{};

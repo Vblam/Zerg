@@ -9,6 +9,7 @@
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
 #include "include/cef_request_handler.h"
+#include "include/cef_resource_request_handler.h"
 
 namespace zerg {
 
@@ -30,9 +31,18 @@ enum class ShortcutCommand : int {
   OpenSettings,
   OpenBookmarks,
   OpenUpdates,
+  OpenShields,
+  OpenMultistream,
   ToggleBookmark,
   ToggleBookmarksBar,
   ToggleFindBar,
+  ToggleForceDark,
+  ToggleMuteTab,
+  TogglePip,
+  ToggleMiniCalc,
+  ToggleScratchpad,
+  ToggleMuteMedia,
+  CyclePlaybackSpeed,
   ZoomIn,
   ZoomOut,
   ZoomReset,
@@ -72,7 +82,8 @@ class BrowserClient final : public CefClient,
                             public CefLoadHandler,
                             public CefKeyboardHandler,
                             public CefDownloadHandler,
-                            public CefRequestHandler {
+                            public CefRequestHandler,
+                            public CefResourceRequestHandler {
  public:
   BrowserClient(int tab_id, BrowserClientDelegate* delegate);
 
@@ -119,6 +130,12 @@ class BrowserClient final : public CefClient,
                             bool isLoading,
                             bool canGoBack,
                             bool canGoForward) override;
+  void OnLoadStart(CefRefPtr<CefBrowser> browser,
+                   CefRefPtr<CefFrame> frame,
+                   TransitionType transition_type) override;
+  void OnLoadEnd(CefRefPtr<CefBrowser> browser,
+                 CefRefPtr<CefFrame> frame,
+                 int httpStatusCode) override;
 
   // CefKeyboardHandler
   bool OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
@@ -144,6 +161,13 @@ class BrowserClient final : public CefClient,
       bool is_download,
       const CefString& request_initiator,
       bool& disable_default_handling) override;
+
+  // CefResourceRequestHandler
+  CefResourceRequestHandler::ReturnValue OnBeforeResourceLoad(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      CefRefPtr<CefRequest> request,
+      CefRefPtr<CefCallback> callback) override;
 
  private:
   int tab_id_;

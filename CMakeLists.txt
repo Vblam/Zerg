@@ -61,6 +61,16 @@ set(ZERG_SOURCES
   src/core/downloads.cpp
   src/core/updater.h
   src/core/updater.cpp
+  src/core/stats.h
+  src/core/stats.cpp
+  src/core/adblock.h
+  src/core/adblock.cpp
+  src/core/tiles.h
+  src/core/tiles.cpp
+  src/core/content_scripts.h
+  src/core/content_scripts.cpp
+  src/core/multistream_server.h
+  src/core/multistream_server.cpp
   src/cef/browser_client.h
   src/cef/browser_client.cpp
   src/cef/zerg_scheme.h
@@ -72,10 +82,15 @@ set(ZERG_SOURCES
   src/ui/main_window.cpp
 )
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/zerg.ico")
+  list(APPEND ZERG_SOURCES resources/zerg.rc)
+endif()
+
 add_executable(Zerg WIN32 ${ZERG_SOURCES})
 
 target_include_directories(Zerg PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  "${CMAKE_CURRENT_SOURCE_DIR}/resources"
   "${CMAKE_CURRENT_BINARY_DIR}/generated"
   "${CEF_ROOT}"
 )
@@ -127,6 +142,8 @@ target_link_libraries(Zerg PRIVATE
   user32.lib
   gdi32.lib
   winhttp.lib
+  ws2_32.lib
+  psapi.lib
 )
 
 add_custom_command(TARGET Zerg POST_BUILD

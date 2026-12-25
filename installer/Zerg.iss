@@ -1,5 +1,5 @@
 #define MyAppName "Zerg"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.3.0"
 #define MyAppPublisher "Zerg"
 #define MyAppExeName "Zerg.exe"
 
@@ -16,6 +16,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
 OutputBaseFilename=Zerg-Setup-{#MyAppVersion}
+SetupIconFile=..\resources\zerg.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

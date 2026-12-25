@@ -4,17 +4,11 @@
 
 namespace zerg {
 
-class BrowserApp final : public CefApp, public CefBrowserProcessHandler {
+class BrowserApp final : public CefApp {
  public:
   BrowserApp() = default;
 
-  CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {
-    return this;
-  }
-
-  void OnRegisterCustomSchemes(
-      CefRawPtr<CefSchemeRegistrar> registrar) override;
-
+  void OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar) override;
   void OnBeforeCommandLineProcessing(
       const CefString& process_type,
       CefRefPtr<CefCommandLine> command_line) override;

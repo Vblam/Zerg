@@ -18,6 +18,8 @@ struct TabEntry {
   bool can_go_back = false;
   bool can_go_forward = false;
   bool is_sleeping = false;
+  bool is_playing_audio = false;
+  bool is_muted = false;
   ULONGLONG last_active_tick = 0;
   CefRefPtr<BrowserClient> client;
   CefRefPtr<CefBrowser> browser;
@@ -36,6 +38,8 @@ class MainWindow final : public BrowserClientDelegate {
   void CloseTab(int index);
   void SelectTab(int index);
   void ReopenLastClosedTab();
+  void SleepTab(int index);
+  void SleepAllBackgroundTabs();
 
   void ToggleBrowserFullscreen();
   void ExitAllFullscreen();
@@ -73,9 +77,12 @@ class MainWindow final : public BrowserClientDelegate {
   LRESULT HandleMessage(UINT msg, WPARAM wp, LPARAM lp);
   void CreateEditControls();
   void UpdateEditFonts();
+  void RefreshThemeBrushes();
   void LayoutChildren();
   void SyncAddressBarText();
   void NavigateFromAddressBar();
+  void CopyCleanActiveUrl();
+  void ShowTabContextMenu(int index, POINT screen_pt);
   void ToggleFindBar(bool show);
   void RunFind(bool forward, bool find_next);
   void ApplyFullscreenTransition(bool enter);
@@ -100,6 +107,8 @@ class MainWindow final : public BrowserClientDelegate {
   HWND find_edit_ = nullptr;
   HFONT ui_font_ = nullptr;
   HBRUSH edit_bg_brush_ = nullptr;
+  COLORREF edit_bg_ref_ = RGB(22, 18, 41);
+  COLORREF edit_text_ref_ = RGB(245, 243, 255);
   float dpi_ = 96.0f;
 
   ChromeRenderer renderer_;

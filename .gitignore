@@ -1,18 +1,14 @@
-# Build directories (anchored to repo root so src/cef/ is tracked)
 /build/
-/out/
 /cef/
+/cef_extract/
+/cef_wrapper_build/
 /cef_wrapper_prebuilt/
 /dist/
-*.zip
-*.tar.bz2
-
-# IDE / OS
-.vs/
-.vscode/
+/out/
+resources/zerg.ico
 *.user
 *.suo
 *.pdb
-*.ilk
-Thumbs.db
-Desktop.ini
+*.log
+.vs/
+.vscode/
