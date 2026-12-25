@@ -191,13 +191,32 @@ jobs:
           name: Zerg-${{ steps.ver.outputs.version }}-win64
           path: dist/*
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: Zerg v${{ steps.ver.outputs.version }}
-          files: |
-            dist/Zerg.exe
-            dist/Zerg-Setup-${{ steps.ver.outputs.version }}.exe
-            dist/Zerg-${{ steps.ver.outputs.version }}-portable-win64.zip
-          generate_release_notes: true
+      - name: Publish GitHub Release (sequential gh upload)
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = "${{ steps.ver.outputs.version }}"
+          $tag = "v$ver"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Zerg $tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $assets = @(
+            "dist/Zerg.exe",
+            "dist/Zerg-Setup-$ver.exe",
+            "dist/Zerg-$ver-portable-win64.zip"
+          )
+          foreach ($file in $assets) {
+            $ok = $false
+            for ($try = 1; $try -le 3; $try++) {
+              Write-Host "Uploading $file (attempt $try/3)..."
+              gh release upload $tag $file --clobber
+              if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+              Start-Sleep -Seconds 5
+            }
+            if (-not $ok) { throw "Failed to upload $file after 3 attempts" }
+          }
