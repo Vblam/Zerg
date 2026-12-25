@@ -479,15 +479,17 @@ void MainWindow::ToggleBrowserFullscreen() {
 }
 
 void MainWindow::ExitAllFullscreen() {
-  if (html_fullscreen_) {
+  const bool was_html = html_fullscreen_;
+  html_fullscreen_ = false;
+  browser_fullscreen_ = false;
+  // Snap native window back FIRST so Esc feels instant with zero JS round-trip wait.
+  ApplyFullscreenTransition(false);
+  if (was_html) {
     if (auto* tab = ActiveTab(); tab && tab->browser) {
       tab->browser->GetMainFrame()->ExecuteJavaScript(
           "if (document.fullscreenElement) document.exitFullscreen();", "", 0);
     }
   }
-  html_fullscreen_ = false;
-  browser_fullscreen_ = false;
-  ApplyFullscreenTransition(false);
 }
 
 void MainWindow::SetHtmlFullscreen(bool enable) {
@@ -501,6 +503,13 @@ void MainWindow::ApplyFullscreenTransition(bool enter) {
     return;
   }
   fs_window_applied_ = enter;
+
+  // Kill DWM's ~250ms window morph animation and suppress intermediate repaints
+  // so enter/exit snaps in a single frame with zero black flash or skew.
+  BOOL disable_anim = TRUE;
+  DwmSetWindowAttribute(hwnd_, DWMWA_TRANSITIONS_FORCEDISABLED, &disable_anim,
+                        sizeof(disable_anim));
+  SendMessageW(hwnd_, WM_SETREDRAW, FALSE, 0);
 
   if (enter) {
     saved_style_ = static_cast<DWORD>(GetWindowLongPtrW(hwnd_, GWL_STYLE));
@@ -520,19 +529,29 @@ void MainWindow::ApplyFullscreenTransition(bool enter) {
     SetWindowPos(hwnd_, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top,
                  mi.rcMonitor.right - mi.rcMonitor.left,
                  mi.rcMonitor.bottom - mi.rcMonitor.top,
-                 SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+                 SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS |
+                     SWP_FRAMECHANGED);
   } else {
     SetWindowLongPtrW(hwnd_, GWL_STYLE, saved_style_);
-    SetWindowLongPtrW(hwnd_, GWL_EXSTYLE, saved_ex_style_);
+    const DWORD cur_ex = static_cast<DWORD>(GetWindowLongPtrW(hwnd_, GWL_EXSTYLE));
+    if (cur_ex != saved_ex_style_) {
+      SetWindowLongPtrW(hwnd_, GWL_EXSTYLE, saved_ex_style_);
+    }
     SetWindowPlacement(hwnd_, &saved_placement_);
     SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
-                     SWP_FRAMECHANGED);
-    if (address_edit_) ShowWindow(address_edit_, SW_SHOW);
+                     SWP_NOACTIVATE | SWP_NOCOPYBITS | SWP_FRAMECHANGED);
+    if (address_edit_) ShowWindow(address_edit_, SW_SHOWNOACTIVATE);
   }
 
   LayoutChildren();
-  InvalidateChrome();
+  SendMessageW(hwnd_, WM_SETREDRAW, TRUE, 0);
+  RedrawWindow(hwnd_, nullptr, nullptr,
+               RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+
+  disable_anim = FALSE;
+  DwmSetWindowAttribute(hwnd_, DWMWA_TRANSITIONS_FORCEDISABLED, &disable_anim,
+                        sizeof(disable_anim));
 }
 
 void MainWindow::ToggleFindBar(bool show) {
